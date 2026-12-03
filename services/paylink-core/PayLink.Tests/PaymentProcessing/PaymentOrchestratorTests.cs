@@ -31,7 +31,7 @@ public class PaymentOrchestratorTests
         Assert.Equal(1, wallet.HoldCalls);
         Assert.Equal(1, wallet.CaptureCalls);
         Assert.Equal(0, wallet.ReleaseCalls);
-        Assert.Equal(1, events.CompletedEvents.Count);
+        Assert.Single(events.CompletedEvents);
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public class PaymentOrchestratorTests
         Assert.Equal(PaymentStatus.Refunded, result.Status);
         Assert.Equal(1, wallet.ReleaseCalls);
         Assert.Equal(0, wallet.CaptureCalls);
-        Assert.Equal(1, events.FailedEvents.Count);
+        Assert.Single(events.FailedEvents);
     }
 
     [Fact]

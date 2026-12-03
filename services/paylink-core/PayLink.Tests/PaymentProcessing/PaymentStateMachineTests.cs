@@ -68,4 +68,22 @@ public class PaymentStateMachinetests
 
         Assert.Throws<InvalidOperationException>(() => payment.MarkFailed("Late error"));
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void NewPayment_WithInvalidBillerCode_ShouldThrowArgumentException(string invalidBillerCode)
+    {
+        Assert.Throws<ArgumentException>(() =>
+            new Payment(Guid.NewGuid(), invalidBillerCode, 350.00m));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-50.00)]
+    public void NewPayment_WithNonPositiveAmount_ShouldThrowArgumentOutOfRangeException(decimal invalidAmount)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new Payment(Guid.NewGuid(), "ELECTRO_CO", invalidAmount));
+    }
 }
