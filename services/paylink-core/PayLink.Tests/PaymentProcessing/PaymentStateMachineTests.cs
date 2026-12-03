@@ -2,9 +2,11 @@ using PayLink.Api.Modules.PaymentProcessing.Domain;
 
 namespace PayLink.Tests.PaymentProcessing;
 
-public class PaymentStateMachinetests{
+public class PaymentStateMachinetests
+{
     [Fact]
-    public void NewPayment_ShouldStartInInitiatedState(){
+    public void NewPayment_ShouldStartInInitiatedState()
+    {
         var payment = new Payment(Guid.NewGuid(), Guid.NewGuid(), "ELECTRO_CO", 350.00m);
         Assert.Equal(PaymentStatus.Initiated, payment.Status);
     }
