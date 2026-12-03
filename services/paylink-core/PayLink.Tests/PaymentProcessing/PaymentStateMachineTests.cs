@@ -10,9 +10,9 @@ public class PaymentStateMachinetests{
     }
 
     [Theory]
-    [InlineData(PaymentStatus.Initiated, PaymentStatus.FundsHeld)]
-    [InlineData(PaymentStatus.Initiated, PaymentStatus.Rejected)]
-    public void Initiated_ShouldAllowValidTransitions(PaymentStatus from, PaymentStatus to)
+    [InlineData(PaymentStatus.FundsHeld)]
+    [InlineData(PaymentStatus.Rejected)]
+    public void Initiated_ShouldAllowValidTransitions(PaymentStatus to)
     {
         var payment = new Payment(Guid.NewGuid(), Guid.NewGuid(), "ELECTRO_CO", 350.00m);
         if (to == PaymentStatus.FundsHeld) payment.MarkFundsHeld();
