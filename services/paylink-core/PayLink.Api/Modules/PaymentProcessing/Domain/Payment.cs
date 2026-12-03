@@ -1,20 +1,30 @@
+using PayLink.Api.Modules.PaymentProcessing.Domain.States;
+
 namespace PayLink.Api.Modules.PaymentProcessing.Domain;
 
 public class Payment
 {
-    public Guid Id { get; } = Guid.NewGuid();
+    private IPaymentState _state;
+
+    public Guid Id { get; }
     public Guid AccountId { get; }
     public string BillerCode { get; }
     public decimal Amount { get; }
-    public PaymentStatus Status { get; private set; }
     public string? FailureReason { get; private set; }
+    public PaymentStatus Status => _state.Status;
 
     public Payment(Guid accountId, string billerCode, decimal amount)
     {
+        if (string.IsNullOrWhiteSpace(billerCode))
+            throw new ArgumentException("Biller code is required.", nameof(billerCode));
+        if (amount <= 0)
+            throw new ArgumentOutOfRangeException(nameof(amount), "Amount must be greater than zero.");
+
+        Id = Guid.NewGuid();
         AccountId = accountId;
         BillerCode = billerCode;
         Amount = amount;
-        Status = PaymentStatus.Initiated;
+        _state = new InitiatedState();
     }
 
     public Payment(Guid id, Guid accountId, string billerCode, decimal amount)
@@ -23,55 +33,23 @@ public class Payment
         Id = id;
     }
 
-    public void MarkFundsHeld()
-    {
-        EnsureState(PaymentStatus.Initiated);
-        Status = PaymentStatus.FundsHeld;
-    }
+    public void MarkFundsHeld() => _state = _state.MarkFundsHeld();
 
     public void MarkRejected(string reason)
     {
-        EnsureState(PaymentStatus.Initiated);
+        _state = _state.MarkRejected(reason);
         FailureReason = reason;
-        Status = PaymentStatus.Rejected;
     }
 
-    public void MarkSentToBiller()
-    {
-        EnsureState(PaymentStatus.FundsHeld);
-        Status = PaymentStatus.SentToBiller;
-    }
-
-    public void MarkCompleted()
-    {
-        if (Status is not (PaymentStatus.SentToBiller or PaymentStatus.Unknown))
-            throw new InvalidOperationException($"Cannot transition from {Status} to Completed.");
-        Status = PaymentStatus.Completed;
-    }
+    public void MarkSentToBiller() => _state = _state.MarkSentToBiller();
+    public void MarkCompleted() => _state = _state.MarkCompleted();
 
     public void MarkFailed(string reason)
     {
-        if (Status is not (PaymentStatus.SentToBiller or PaymentStatus.Unknown))
-            throw new InvalidOperationException($"Cannot transition from {Status} to Failed.");
+        _state = _state.MarkFailed(reason);
         FailureReason = reason;
-        Status = PaymentStatus.Failed;
     }
 
-    public void MarkUnknown()
-    {
-        EnsureState(PaymentStatus.SentToBiller);
-        Status = PaymentStatus.Unknown;
-    }
-
-    public void MarkRefunded()
-    {
-        EnsureState(PaymentStatus.Failed);
-        Status = PaymentStatus.Refunded;
-    }
-
-    private void EnsureState(PaymentStatus expected)
-    {
-        if (Status != expected)
-            throw new InvalidOperationException($"Invalid transition from {Status}; expected {expected}.");
-    }
+    public void MarkUnknown() => _state = _state.MarkUnknown();
+    public void MarkRefunded() => _state = _state.MarkRefunded();
 }
