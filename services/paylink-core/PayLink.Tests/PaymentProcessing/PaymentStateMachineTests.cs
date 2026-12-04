@@ -1,4 +1,4 @@
-using PayLink.Api.Modules.PaymentProcessing.Domain;
+using PayLink.PaymentProcessing.Domain;
 
 namespace PayLink.Tests.PaymentProcessing;
 

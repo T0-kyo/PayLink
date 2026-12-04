@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
-using PayLink.Api.Modules.PaymentProcessing.Domain;
-using PayLink.Api.Modules.PaymentProcessing.Ports;
+using PayLink.PaymentProcessing.Domain;
+using PayLink.PaymentProcessing.Ports;
 
-namespace PayLink.Api.Modules.PaymentProcessing.Adapters;
+namespace PayLink.PaymentProcessing.Adapters;
 
 public class InMemoryPaymentRepository : IPaymentRepository
 {

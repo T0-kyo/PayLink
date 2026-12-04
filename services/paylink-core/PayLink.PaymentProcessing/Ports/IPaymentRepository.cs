@@ -1,6 +1,6 @@
-using PayLink.Api.Modules.PaymentProcessing.Domain;
+using PayLink.PaymentProcessing.Domain;
 
-namespace PayLink.Api.Modules.PaymentProcessing.Ports;
+namespace PayLink.PaymentProcessing.Ports;
 
 public interface IPaymentRepository
 {

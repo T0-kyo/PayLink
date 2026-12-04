@@ -1,4 +1,4 @@
-namespace PayLink.Api.Modules.PaymentProcessing.Domain;
+namespace PayLink.PaymentProcessing.Domain;
 
 public enum PaymentStatus
 {

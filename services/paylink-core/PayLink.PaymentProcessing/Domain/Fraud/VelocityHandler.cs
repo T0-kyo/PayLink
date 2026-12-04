@@ -1,4 +1,4 @@
-namespace PayLink.Api.Modules.PaymentProcessing.Domain.Fraud;
+namespace PayLink.PaymentProcessing.Domain.Fraud;
 
 public class VelocityHandler(int maxPaymentsPerMinute) : FraudCheckHandlerBase
 {

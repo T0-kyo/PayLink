@@ -1,4 +1,4 @@
-namespace PayLink.Api.Modules.PaymentProcessing.Ports;
+namespace PayLink.PaymentProcessing.Ports;
 
 public interface IWalletPort
 {

@@ -1,9 +1,10 @@
-using PayLink.Api.Modules.PaymentProcessing.Adapters;
-using PayLink.Api.Modules.PaymentProcessing.Application;
-using PayLink.Api.Modules.PaymentProcessing.Domain.Fraud;
-using PayLink.Api.Modules.PaymentProcessing.Ports;
+using Microsoft.Extensions.DependencyInjection;
+using PayLink.PaymentProcessing.Adapters;
+using PayLink.PaymentProcessing.Application;
+using PayLink.PaymentProcessing.Domain.Fraud;
+using PayLink.PaymentProcessing.Ports;
 
-namespace PayLink.Api.Modules.PaymentProcessing;
+namespace PayLink.PaymentProcessing;
 
 public static class PaymentProcessingModule
 {

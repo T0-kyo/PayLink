@@ -1,6 +1,6 @@
-using PayLink.Api.Modules.PaymentProcessing.Domain.Fraud;
+using PayLink.PaymentProcessing.Domain.Fraud;
 
-namespace PayLink.Api.Modules.PaymentProcessing.Application;
+namespace PayLink.PaymentProcessing.Application;
 
 public record ProcessPaymentCommand(
     string IdempotencyKey,

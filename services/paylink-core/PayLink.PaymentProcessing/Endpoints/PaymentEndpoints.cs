@@ -1,8 +1,12 @@
-using Microsoft.AspNetCore.Mvc;
-using PayLink.Api.Modules.PaymentProcessing.Application;
-using PayLink.Api.Modules.PaymentProcessing.Domain.Fraud;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 
-namespace PayLink.Api.Modules.PaymentProcessing.Endpoints;
+using Microsoft.AspNetCore.Mvc;
+using PayLink.PaymentProcessing.Application;
+using PayLink.PaymentProcessing.Domain.Fraud;
+
+namespace PayLink.PaymentProcessing.Endpoints;
 
 public record CreatePaymentRequest(
     Guid AccountId,

@@ -1,4 +1,4 @@
-namespace PayLink.Api.Modules.PaymentProcessing.Ports;
+namespace PayLink.PaymentProcessing.Ports;
 
 public record PaymentCompletedEvent(Guid PaymentId, Guid AccountId, string BillerCode, decimal Amount, decimal Fee, DateTimeOffset OccurredAt);
 public record PaymentFailedEvent(Guid PaymentId, Guid AccountId, string BillerCode, decimal Amount, string Reason, DateTimeOffset OccurredAt);

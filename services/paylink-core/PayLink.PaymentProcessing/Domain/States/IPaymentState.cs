@@ -1,4 +1,4 @@
-namespace PayLink.Api.Modules.PaymentProcessing.Domain.States;
+namespace PayLink.PaymentProcessing.Domain.States;
 
 public interface IPaymentState
 {

@@ -1,4 +1,4 @@
-using PayLink.Api.Modules.PaymentProcessing.Domain.Fraud;
+using PayLink.PaymentProcessing.Domain.Fraud;
 
 namespace PayLink.Tests.PaymentProcessing;
 

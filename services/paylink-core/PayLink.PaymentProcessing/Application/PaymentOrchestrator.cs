@@ -1,8 +1,8 @@
-using PayLink.Api.Modules.PaymentProcessing.Domain;
-using PayLink.Api.Modules.PaymentProcessing.Domain.Fraud;
-using PayLink.Api.Modules.PaymentProcessing.Ports;
+using PayLink.PaymentProcessing.Domain;
+using PayLink.PaymentProcessing.Domain.Fraud;
+using PayLink.PaymentProcessing.Ports;
 
-namespace PayLink.Api.Modules.PaymentProcessing.Application;
+namespace PayLink.PaymentProcessing.Application;
 
 public class PaymentOrchestrator(
     IPaymentRepository repo,

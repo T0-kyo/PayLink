@@ -1,7 +1,7 @@
-using PayLink.Api.Modules.PaymentProcessing.Application;
-using PayLink.Api.Modules.PaymentProcessing.Domain;
-using PayLink.Api.Modules.PaymentProcessing.Domain.Fraud;
-using PayLink.Api.Modules.PaymentProcessing.Ports;
+using PayLink.PaymentProcessing.Application;
+using PayLink.PaymentProcessing.Domain;
+using PayLink.PaymentProcessing.Domain.Fraud;
+using PayLink.PaymentProcessing.Ports;
 
 namespace PayLink.Tests.PaymentProcessing;
 

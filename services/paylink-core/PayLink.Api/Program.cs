@@ -1,5 +1,5 @@
-using PayLink.Api.Modules.PaymentProcessing;
-using PayLink.Api.Modules.PaymentProcessing.Endpoints;
+using PayLink.PaymentProcessing;
+using PayLink.PaymentProcessing.Endpoints;
 
 var builder = WebApplication.CreateBuilder(args);
 

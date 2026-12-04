@@ -1,6 +1,6 @@
-using PayLink.Api.Modules.PaymentProcessing.Domain.States;
+using PayLink.PaymentProcessing.Domain.States;
 
-namespace PayLink.Api.Modules.PaymentProcessing.Domain;
+namespace PayLink.PaymentProcessing.Domain;
 
 public class Payment
 {
