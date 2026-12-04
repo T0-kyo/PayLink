@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>requirements.md</title>
+<meta http-equiv="Content-type" content="text/html;charset=UTF-8">
+
+<style>
+/* https://github.com/microsoft/vscode/blob/master/extensions/markdown-language-features/media/markdown.css */
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+body {
+	font-family: var(--vscode-markdown-font-family, -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Ubuntu", "Droid Sans", sans-serif);
+	font-size: var(--vscode-markdown-font-size, 14px);
+	padding: 0 26px;
+	line-height: var(--vscode-markdown-line-height, 22px);
+	word-wrap: break-word;
+}
+
+#code-csp-warning {
+	position: fixed;
+	top: 0;
+	right: 0;
+	color: white;
+	margin: 16px;
+	text-align: center;
+	font-size: 12px;
+	font-family: sans-serif;
+	background-color:#444444;
+	cursor: pointer;
+	padding: 6px;
+	box-shadow: 1px 1px 1px rgba(0,0,0,.25);
+}
+
+#code-csp-warning:hover {
+	text-decoration: none;
+	background-color:#007acc;
+	box-shadow: 2px 2px 2px rgba(0,0,0,.25);
+}
+
+body.scrollBeyondLastLine {
+	margin-bottom: calc(100vh - 22px);
+}
+
+body.showEditorSelection .code-line {
+	position: relative;
+}
+
+body.showEditorSelection .code-active-line:before,
+body.showEditorSelection .code-line:hover:before {
+	content: "";
+	display: block;
+	position: absolute;
+	top: 0;
+	left: -12px;
+	height: 100%;
+}
+
+body.showEditorSelection li.code-active-line:before,
+body.showEditorSelection li.code-line:hover:before {
+	left: -30px;
+}
+
+.vscode-light.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(0, 0, 0, 0.15);
+}
+
+.vscode-light.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(0, 0, 0, 0.40);
+}
+
+.vscode-light.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+.vscode-dark.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(255, 255, 255, 0.4);
+}
+
+.vscode-dark.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(255, 255, 255, 0.60);
+}
+
+.vscode-dark.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+.vscode-high-contrast.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(255, 160, 0, 0.7);
+}
+
+.vscode-high-contrast.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(255, 160, 0, 1);
+}
+
+.vscode-high-contrast.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+img {
+	max-width: 100%;
+	max-height: 100%;
+}
+
+a {
+	text-decoration: none;
+}
+
+a:hover {
+	text-decoration: underline;
+}
+
+a:focus,
+input:focus,
+select:focus,
+textarea:focus {
+	outline: 1px solid -webkit-focus-ring-color;
+	outline-offset: -1px;
+}
+
+hr {
+	border: 0;
+	height: 2px;
+	border-bottom: 2px solid;
+}
+
+h1 {
+	padding-bottom: 0.3em;
+	line-height: 1.2;
+	border-bottom-width: 1px;
+	border-bottom-style: solid;
+}
+
+h1, h2, h3 {
+	font-weight: normal;
+}
+
+table {
+	border-collapse: collapse;
+}
+
+table > thead > tr > th {
+	text-align: left;
+	border-bottom: 1px solid;
+}
+
+table > thead > tr > th,
+table > thead > tr > td,
+table > tbody > tr > th,
+table > tbody > tr > td {
+	padding: 5px 10px;
+}
+
+table > tbody > tr + tr > td {
+	border-top: 1px solid;
+}
+
+blockquote {
+	margin: 0 7px 0 5px;
+	padding: 0 16px 0 10px;
+	border-left-width: 5px;
+	border-left-style: solid;
+}
+
+code {
+	font-family: Menlo, Monaco, Consolas, "Droid Sans Mono", "Courier New", monospace, "Droid Sans Fallback";
+	font-size: 1em;
+	line-height: 1.357em;
+}
+
+body.wordWrap pre {
+	white-space: pre-wrap;
+}
+
+pre:not(.hljs),
+pre.hljs code > div {
+	padding: 16px;
+	border-radius: 3px;
+	overflow: auto;
+}
+
+pre code {
+	color: var(--vscode-editor-foreground);
+	tab-size: 4;
+}
+
+/** Theming */
+
+.vscode-light pre {
+	background-color: rgba(220, 220, 220, 0.4);
+}
+
+.vscode-dark pre {
+	background-color: rgba(10, 10, 10, 0.4);
+}
+
+.vscode-high-contrast pre {
+	background-color: rgb(0, 0, 0);
+}
+
+.vscode-high-contrast h1 {
+	border-color: rgb(0, 0, 0);
+}
+
+.vscode-light table > thead > tr > th {
+	border-color: rgba(0, 0, 0, 0.69);
+}
+
+.vscode-dark table > thead > tr > th {
+	border-color: rgba(255, 255, 255, 0.69);
+}
+
+.vscode-light h1,
+.vscode-light hr,
+.vscode-light table > tbody > tr + tr > td {
+	border-color: rgba(0, 0, 0, 0.18);
+}
+
+.vscode-dark h1,
+.vscode-dark hr,
+.vscode-dark table > tbody > tr + tr > td {
+	border-color: rgba(255, 255, 255, 0.18);
+}
+
+</style>
+
+<style>
+/* Tomorrow Theme */
+/* http://jmblog.github.com/color-themes-for-google-code-highlightjs */
+/* Original theme - https://github.com/chriskempson/tomorrow-theme */
+
+/* Tomorrow Comment */
+.hljs-comment,
+.hljs-quote {
+	color: #8e908c;
+}
+
+/* Tomorrow Red */
+.hljs-variable,
+.hljs-template-variable,
+.hljs-tag,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class,
+.hljs-regexp,
+.hljs-deletion {
+	color: #c82829;
+}
+
+/* Tomorrow Orange */
+.hljs-number,
+.hljs-built_in,
+.hljs-builtin-name,
+.hljs-literal,
+.hljs-type,
+.hljs-params,
+.hljs-meta,
+.hljs-link {
+	color: #f5871f;
+}
+
+/* Tomorrow Yellow */
+.hljs-attribute {
+	color: #eab700;
+}
+
+/* Tomorrow Green */
+.hljs-string,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-addition {
+	color: #718c00;
+}
+
+/* Tomorrow Blue */
+.hljs-title,
+.hljs-section {
+	color: #4271ae;
+}
+
+/* Tomorrow Purple */
+.hljs-keyword,
+.hljs-selector-tag {
+	color: #8959a8;
+}
+
+.hljs {
+	display: block;
+	overflow-x: auto;
+	color: #4d4d4c;
+	padding: 0.5em;
+}
+
+.hljs-emphasis {
+	font-style: italic;
+}
+
+.hljs-strong {
+	font-weight: bold;
+}
+</style>
+
+<style>
+/*
+ * Markdown PDF CSS
+ */
+
+ body {
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Ubuntu", "Droid Sans", sans-serif, "Meiryo";
+	padding: 0 12px;
+}
+
+pre {
+	background-color: #f8f8f8;
+	border: 1px solid #cccccc;
+	border-radius: 3px;
+	overflow-x: auto;
+	white-space: pre-wrap;
+	overflow-wrap: break-word;
+}
+
+pre:not(.hljs) {
+	padding: 23px;
+	line-height: 19px;
+}
+
+blockquote {
+	background: rgba(127, 127, 127, 0.1);
+	border-color: rgba(0, 122, 204, 0.5);
+}
+
+.emoji {
+	height: 1.4em;
+}
+
+code {
+	font-size: 14px;
+	line-height: 19px;
+}
+
+/* for inline code */
+:not(pre):not(.hljs) > code {
+	color: #C9AE75; /* Change the old color so it seems less like an error */
+	font-size: inherit;
+}
+
+/* Page Break : use <div class="page"/> or <div class="page"></div> to insert page break
+-------------------------------------------------------- */
+.page {
+	page-break-after: always;
+}
+
+</style>
+
+<script src="https://unpkg.com/mermaid/dist/mermaid.min.js"></script>
+</head>
+<body>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: document.body.classList.contains('vscode-dark') || document.body.classList.contains('vscode-high-contrast')
+          ? 'dark'
+          : 'default'
+    });
+  </script>
+<h1 id="paylink--requirements-specification-phase-1">PayLink — Requirements Specification (Phase 1)</h1>
+<p><strong>Repository Path:</strong> <code>/docs/requirements.md</code><br>
+<strong>Authors:</strong> Youssef Hassib &amp; Ali Saied &amp; AlHussein Haytham &amp; Ahmed Youssef
+<strong>Declared Technology Stack:</strong> [e.g.,.NET]</p>
+<hr>
+<h2 id="1-problem-summary">1. Problem Summary</h2>
+<p>PayLink provides back-office services to a large number of end-customers and agents, enabling payment of a variety of bills, primarily electricity, water, mobile airtime and internet, removing the need to stand in long queues at an agent. All these payments would be made against available funds on the customer's wallet in EGP, through mobile apps or various agent terminal solutions. PayLink charges varying levels of fees for this service and shares 40% of this with the relevant agent.</p>
+<p>It is vital that all amounts are correctly accounted for, so all wallet and other relevant balances will be changed only by reference to a further set of unalterable decimal-based records. A number of mechanisms are required, including pre-holding funds, idempotency, detection of fraudulent behaviour, and appropriate states for payments at all times, to avoid over-charging and negative balances. In addition, many different types of interfaces to billers will need to be supported (REST, SOAP, response requested, files), robustly handled in case of delays, failures and other problems, reconciled on a daily basis, and made as resilient as possible to changes at billers.</p>
+<hr>
+<h2 id="2-stakeholders">2. Stakeholders</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Stakeholder</th>
+<th style="text-align:left">Role / Type</th>
+<th style="text-align:left">Primary Goals &amp; Interactions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>Basic Customer</strong></td>
+<td style="text-align:left">End User</td>
+<td style="text-align:left">Registers an account, tops up digital wallet, checks utility bills, and pays up to 5,000 EGP/day with instant receipts.</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Verified Customer</strong></td>
+<td style="text-align:left">End User</td>
+<td style="text-align:left">Upgrades verification level to unlock higher daily payment limits (up to 30,000 EGP/day).</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Agent (Shop Terminal)</strong></td>
+<td style="text-align:left">Business Partner</td>
+<td style="text-align:left">Collects cash from walk-in customers, executes bill payments via terminal, and earns a 40% commission on service fees.</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Utility Billers</strong></td>
+<td style="text-align:left">External Systems</td>
+<td style="text-align:left">Receive payment requests and return statuses (ElectroCo via REST JSON, AquaCo via SOAP XML, TopUpNet via Async REST + Callback, NetCo via Batch CSV).</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>System Administrator</strong></td>
+<td style="text-align:left">Internal Operator</td>
+<td style="text-align:left">Manages active/disabled billers, configures fees, limits, and active promotion windows without code redeployment, and views daily financial totals.</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Support Employee</strong></td>
+<td style="text-align:left">Internal Operator</td>
+<td style="text-align:left">Searches payment audit trails by reference, investigates reconciliation discrepancies, blocks/unblocks suspicious accounts, and approves refund requests.</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Financial Regulators</strong></td>
+<td style="text-align:left">External Oversight</td>
+<td style="text-align:left">Require strict financial accuracy (exact decimals, immutable ledger entries, full audit trails) and zero customer fund loss.</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="3-functional-requirements-user-stories">3. Functional Requirements (User Stories)</h2>
+<h3 id="part-a-accounts-wallets-catalog--core-payment-lifecycle-fr-1-to-fr-14">Part A: Accounts, Wallets, Catalog &amp; Core Payment Lifecycle (<code>FR-1</code> to <code>FR-14</code>)</h3>
+<h4 id="fr-1-customer-registration">FR-1: Customer Registration</h4>
+<ul>
+<li><strong>Priority:</strong> Must</li>
+<li><strong>User Story:</strong> As a new customer, I want to register an account on PayLink so that I can hold funds in a digital wallet and pay utility bills.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> a visitor provides valid unique registration details,</li>
+<li><strong>When</strong> they submit the registration request,</li>
+<li><strong>Then</strong> the system creates a new customer account with a <code>Basic</code> verification level, initializes a wallet with <code>0.00 EGP</code> available and <code>0.00 EGP</code> held balances, and records an audit log entry.</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-2-account-verification-upgrade">FR-2: Account Verification Upgrade</h4>
+<ul>
+<li><strong>Priority:</strong> Should</li>
+<li><strong>User Story:</strong> As a basic customer, I want to upgrade my account to verified status so that my daily payment limit increases from 5,000 EGP to 30,000 EGP.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> an active customer account currently at the <code>Basic</code> verification level,</li>
+<li><strong>When</strong> the customer's identity verification is approved,</li>
+<li><strong>Then</strong> the account's verification level updates to <code>Verified</code>, raising their daily payment limit to <code>30,000.00 EGP</code>.</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-3-view-wallet-balances--transaction-history">FR-3: View Wallet Balances &amp; Transaction History</h4>
+<ul>
+<li><strong>Priority:</strong> Must</li>
+<li><strong>User Story:</strong> As a customer, I want to view my available balance, held balance, and transaction history so that I can track my money accurately.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> an authenticated customer with existing wallet ledger entries,</li>
+<li><strong>When</strong> they request their wallet summary and history,</li>
+<li><strong>Then</strong> the system returns their exact <code>available_balance</code> and <code>held_balance</code> computed from the ledger alongside a chronological list of transactions.</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-4-wallet-top-up">FR-4: Wallet Top-Up</h4>
+<ul>
+<li><strong>Priority:</strong> Must</li>
+<li><strong>User Story:</strong> As a customer, I want to top up my wallet via a simulated card or agent cash deposit so that I have funds available to pay bills.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> an active customer wallet and a valid positive top-up amount,</li>
+<li><strong>When</strong> the top-up transaction succeeds,</li>
+<li><strong>Then</strong> a credit ledger entry is appended, increasing the wallet's <code>available_balance</code> by the exact decimal amount.</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-5-immutable-ledger-based-balance-calculation">FR-5: Immutable Ledger-Based Balance Calculation</h4>
+<ul>
+<li><strong>Priority:</strong> Must</li>
+<li><strong>User Story:</strong> As a system architect, I want every balance change to be recorded as an immutable ledger entry so that wallet balances are never overwritten directly and remain fully auditable.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> any financial event (top-up, hold, capture, release, fee, commission, or refund),</li>
+<li><strong>When</strong> the event is processed,</li>
+<li><strong>Then</strong> an immutable ledger entry is inserted with exact decimal precision, and the wallet balance reflects the sum of its ledger entries without direct balance overwrites.</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-6-biller--service-management-admin">FR-6: Biller &amp; Service Management (Admin)</h4>
+<ul>
+<li><strong>Priority:</strong> Must</li>
+<li><strong>User Story:</strong> As an admin, I want to add, edit, and disable billers and services so that the catalog stays up to date without code changes.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> an authenticated admin user,</li>
+<li><strong>When</strong> they create, update, or disable a biller or service in the catalog,</li>
+<li><strong>Then</strong> the catalog updates immediately, disabled billers reject new payment attempts, and an audit log entry is recorded.</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-7-browse-active-billers--required-fields">FR-7: Browse Active Billers &amp; Required Fields</h4>
+<ul>
+<li><strong>Priority:</strong> Must</li>
+<li><strong>User Story:</strong> As a customer, I want to view the list of active billers and the input fields each requires so that I know what information to enter before paying.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> active billers configured in the Biller Catalog,</li>
+<li><strong>When</strong> a customer requests the biller list,</li>
+<li><strong>Then</strong> the system returns all active billers along with their service types, required input fields (e.g., meter number, phone number), and min/max payment limits.</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-8-bill-inquiry--fee-preview">FR-8: Bill Inquiry &amp; Fee Preview</h4>
+<ul>
+<li><strong>Priority:</strong> Must</li>
+<li><strong>User Story:</strong> As a customer, I want to run a bill inquiry before paying so that I can see the exact bill amount, PayLink service fee, and total cost.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> a valid meter or account identifier for an active live biller,</li>
+<li><strong>When</strong> the customer submits a bill inquiry,</li>
+<li><strong>Then</strong> PayLink queries the biller and displays the due amount, the calculated service fee (accounting for any active promotion), and the exact total (<code>amount + fee</code>).</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-9-pay-bill-from-wallet">FR-9: Pay Bill from Wallet</h4>
+<ul>
+<li><strong>Priority:</strong> Must</li>
+<li><strong>User Story:</strong> As a customer, I want to pay a utility bill using my wallet balance so that I can settle my bills digitally.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> an authenticated customer with sufficient <code>available_balance</code> who passes all fraud and limit checks,</li>
+<li><strong>When</strong> they submit a bill payment request,</li>
+<li><strong>Then</strong> PayLink places a hold on <code>amount + fee</code>, dispatches the payment to the biller, captures the hold upon confirmation, and transitions the payment to <code>Completed</code>.</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-10-request-idempotency">FR-10: Request Idempotency</h4>
+<ul>
+<li><strong>Priority:</strong> Must</li>
+<li><strong>User Story:</strong> As a customer on an unstable mobile network, I want duplicate payment requests with the same idempotency key to return the original result so that I am never charged twice.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> a payment request already processed or in progress with idempotency key <code>K</code>,</li>
+<li><strong>When</strong> the client sends a second request with the same idempotency key <code>K</code> and identical payload,</li>
+<li><strong>Then</strong> the system does not create a new payment or hold funds again, and instead returns the original payment status and response.</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-11-strict-payment-state-lifecycle-enforcement">FR-11: Strict Payment State Lifecycle Enforcement</h4>
+<ul>
+<li><strong>Priority:</strong> Must</li>
+<li><strong>User Story:</strong> As a system engineer, I want every payment to follow only the allowed state transitions (<code>Initiated -&gt; FundsHeld -&gt; SentToBiller -&gt; Completed/Failed/Unknown -&gt; Refunded</code>) so that invalid state jumps cannot corrupt funds.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> a payment in any current state (including terminal states <code>Completed</code>, <code>Rejected</code>, <code>Refunded</code>),</li>
+<li><strong>When</strong> an event attempts an undefined transition (such as <code>Unknown -&gt; Refunded</code> directly without transitioning to <code>Failed</code> first),</li>
+<li><strong>Then</strong> the state machine rejects the transition and preserves the current valid state.</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-12-pre-biller-fund-hold--failure-release">FR-12: Pre-Biller Fund Hold &amp; Failure Release</h4>
+<ul>
+<li><strong>Priority:</strong> Must</li>
+<li><strong>User Story:</strong> As a customer, I want my funds to be held before the biller is called and automatically released if the biller refuses the payment so that I never lose money on failed transactions.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> a payment in <code>Initiated</code> state that passes validation and has sufficient funds,</li>
+<li><strong>When</strong> the payment moves to <code>FundsHeld</code>, <code>total = amount + fee</code> moves from <code>available_balance</code> to <code>held_balance</code> before calling the biller; <strong>And When</strong> the biller refuses the payment (<code>Failed</code>),</li>
+<li><strong>Then</strong> the held funds are released back to <code>available_balance</code> and the payment transitions to <code>Refunded</code>.</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-13-biller-timeout-handling--unknown-retry-schedule">FR-13: Biller Timeout Handling &amp; Unknown Retry Schedule</h4>
+<ul>
+<li><strong>Priority:</strong> Must</li>
+<li><strong>User Story:</strong> As a customer, I want a payment that times out after 10 seconds to enter <code>Unknown</code> status with funds still held and automatically re-query the biller so that I am neither double-charged nor refunded prematurely.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> a payment in <code>SentToBiller</code> state where the live biller does not respond within <code>10 seconds</code>,</li>
+<li><strong>When</strong> the timeout triggers,</li>
+<li><strong>Then</strong> the payment transitions to <code>Unknown</code>, funds remain in <code>held_balance</code>, the customer is notified it is still processing, and the system schedules up to 3 status re-queries at <code>1 minute</code>, <code>5 minutes</code>, and <code>15 minutes</code> before deferring to nightly reconciliation.</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-14-asynchronous-callback-handling--deduplication-topupnet">FR-14: Asynchronous Callback Handling &amp; Deduplication (TopUpNet)</h4>
+<ul>
+<li><strong>Priority:</strong> Must</li>
+<li><strong>User Story:</strong> As the PayLink backend, I want to accept asynchronous callbacks from TopUpNet and ignore duplicate callbacks so that delayed mobile top-ups complete exactly once.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> a TopUpNet payment awaiting asynchronous confirmation,</li>
+<li><strong>When</strong> TopUpNet invokes the callback URL with <code>&quot;success&quot;</code> (or <code>&quot;failed&quot;</code>),</li>
+<li><strong>Then</strong> the payment transitions to <code>Completed</code> (or <code>Failed</code> -&gt; <code>Refunded</code>) once; <strong>And When</strong> TopUpNet sends a duplicate callback for the same reference, the system logs and ignores it without altering balances.</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h3 id="part-b-multi-biller-support-fees-fraud-operations--reconciliation-fr-15-to-fr-28">Part B: Multi-Biller Support, Fees, Fraud, Operations &amp; Reconciliation (<code>FR-15</code> to <code>FR-28</code>)</h3>
+<h4 id="fr-15-multi-biller-protocol-integration">FR-15: Multi-Biller Protocol Integration</h4>
+<ul>
+<li><strong>Priority:</strong> Must</li>
+<li><strong>User Story:</strong> As a system architect, I want PayLink to integrate with at least three billers using distinct protocols (ElectroCo via REST JSON, AquaCo via SOAP XML, TopUpNet via asynchronous REST callbacks, and optional NetCo via batch CSV) through isolated adapters so that adding or updating a biller never changes core payment logic.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> active biller configurations for ElectroCo, AquaCo, and TopUpNet,</li>
+<li><strong>When</strong> payments or inquiries are routed to each biller,</li>
+<li><strong>Then</strong> the corresponding adapter translates the request/response format, enforces AquaCo's rule rejecting payments above the billed amount, and isolates protocol-specific changes (such as ElectroCo v2) from all other modules.</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-16-dynamic-fee-calculation--promotion-period">FR-16: Dynamic Fee Calculation &amp; Promotion Period</h4>
+<ul>
+<li><strong>Priority:</strong> Must</li>
+<li><strong>User Story:</strong> As a customer, I want PayLink to calculate service fees accurately based on biller rules and active promotions so that I am charged the exact expected fee.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> a payment request for a specific biller at a given timestamp,</li>
+<li><strong>When</strong> the fee engine computes the service fee,</li>
+<li><strong>Then</strong> it applies <code>2.50 EGP</code> fixed for electricity/water, <code>1.5%</code> (minimum <code>1.00 EGP</code>) for mobile top-up, <code>2.00 EGP</code> up to <code>200.00 EGP</code> or <code>4.00 EGP</code> above <code>200.00 EGP</code> for internet, and <code>0.00 EGP</code> if the biller is currently within an active promotion window.</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-17-agent-assisted-payments--commission-credit">FR-17: Agent-Assisted Payments &amp; Commission Credit</h4>
+<ul>
+<li><strong>Priority:</strong> Should</li>
+<li><strong>User Story:</strong> As a PayLink shop agent, I want to pay utility bills on behalf of walk-in customers and earn a 40% commission on the service fee so that I am compensated for operating a payment terminal.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> an authenticated agent initiating a bill payment on behalf of a customer,</li>
+<li><strong>When</strong> the payment transitions to <code>Completed</code>,</li>
+<li><strong>Then</strong> the system credits the agent's wallet with an immutable ledger entry equal to <code>40%</code> of the collected service fee (<code>0.00 EGP</code> during a zero-fee promotion).</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-18-single-payment--daily-limit-enforcement">FR-18: Single-Payment &amp; Daily Limit Enforcement</h4>
+<ul>
+<li><strong>Priority:</strong> Must</li>
+<li><strong>User Story:</strong> As a risk controller, I want payments outside single-transaction bounds or exceeding the account's daily spending limit to be rejected immediately so that financial exposure is bounded.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> a customer initiating a payment,</li>
+<li><strong>When</strong> the bill amount is below <code>5.00 EGP</code> or above <code>10,000.00 EGP</code>, or causes the customer's daily cumulative payments to exceed <code>5,000.00 EGP</code> (<code>Basic</code>) or <code>30,000.00 EGP</code> (<code>Verified</code>),</li>
+<li><strong>Then</strong> the payment transitions immediately from <code>Initiated</code> to <code>Rejected</code> with a clear error reason and no funds are held.</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-19-velocity-fraud-rule-10-minute-auto-block">FR-19: Velocity Fraud Rule (10-Minute Auto-Block)</h4>
+<ul>
+<li><strong>Priority:</strong> Should</li>
+<li><strong>User Story:</strong> As a security engineer, I want an account that attempts more than 5 payments within 60 seconds to be automatically blocked for 10 minutes so that automated abuse or credential stuffing is stopped.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> an account that has already initiated 5 payments within a rolling 60-second window,</li>
+<li><strong>When</strong> a 6th payment request is submitted within that same 60-second window,</li>
+<li><strong>Then</strong> the 6th payment is <code>Rejected</code>, the account is automatically blocked for <code>10 minutes</code>, and any new payment attempts during the block window are rejected until the 10-minute timer expires.</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-20-support-payment-search--full-history">FR-20: Support Payment Search &amp; Full History</h4>
+<ul>
+<li><strong>Priority:</strong> Must</li>
+<li><strong>User Story:</strong> As a support employee, I want to search for any payment by its unique reference and inspect its full state history and ledger entries so that I can assist customers with payment issues.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> an authenticated support employee and a valid payment reference,</li>
+<li><strong>When</strong> they query the payment lookup endpoint,</li>
+<li><strong>Then</strong> the system returns the payment metadata, all chronological state transitions with timestamps, biller responses, and associated ledger entries.</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-21-support-account-block--unblock">FR-21: Support Account Block &amp; Unblock</h4>
+<ul>
+<li><strong>Priority:</strong> Should</li>
+<li><strong>User Story:</strong> As a support employee, I want to manually block and unblock customer or agent accounts so that fraudulent or compromised accounts can be frozen and restored after review.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> an authenticated support employee and a target user account,</li>
+<li><strong>When</strong> the support employee executes a block (or unblock) action with a reason,</li>
+<li><strong>Then</strong> the account status updates immediately, blocked accounts cannot initiate new payments, and an audit log entry records who performed the action, when, and why.</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-22-completion--failure-notifications-sms--push">FR-22: Completion &amp; Failure Notifications (SMS &amp; Push)</h4>
+<ul>
+<li><strong>Priority:</strong> Must</li>
+<li><strong>User Story:</strong> As a customer, I want to receive both an SMS and a push notification whenever my payment completes or fails so that I have immediate confirmation of my bill status.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> a payment that transitions to <code>Completed</code> or <code>Failed</code> (<code>Refunded</code>),</li>
+<li><strong>When</strong> the notification module processes the payment outcome event,</li>
+<li><strong>Then</strong> the system dispatches an SMS receipt (or failure explanation) and a push notification to the customer without blocking the core payment transaction.</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-23-notification-retry--undelivered-marking">FR-23: Notification Retry &amp; Undelivered Marking</h4>
+<ul>
+<li><strong>Priority:</strong> Should</li>
+<li><strong>User Story:</strong> As a system operator, I want failed SMS or email notifications to be retried up to 3 times and then marked undelivered without rolling back the payment so that transient messaging outages do not corrupt completed financial transactions.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> a <code>Completed</code> payment whose SMS or email notification fails to send due to provider unavailability,</li>
+<li><strong>When</strong> the notification delivery worker handles the failure,</li>
+<li><strong>Then</strong> the payment remains <code>Completed</code>, and the notification is retried up to <code>3 times</code> before being marked as <code>Undelivered</code> in the notification log.</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-24-runtime-configuration-of-fees--limits-admin">FR-24: Runtime Configuration of Fees &amp; Limits (Admin)</h4>
+<ul>
+<li><strong>Priority:</strong> Should</li>
+<li><strong>User Story:</strong> As an admin, I want to update service fee rules, daily/single payment limits, and promotional zero-fee periods via configuration or admin endpoints without redeploying the application so that business rules can adapt rapidly.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> an authenticated admin updating a fee rule, limit threshold, or promotion date range,</li>
+<li><strong>When</strong> the configuration change is saved,</li>
+<li><strong>Then</strong> subsequent fee calculations and limit validations use the updated values immediately without requiring service restart, and the change is written to the audit log.</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-25-comprehensive-financial--admin-audit-log">FR-25: Comprehensive Financial &amp; Admin Audit Log</h4>
+<ul>
+<li><strong>Priority:</strong> Must</li>
+<li><strong>User Story:</strong> As a compliance auditor, I want every money movement and administrative configuration change recorded in an immutable audit log so that every system action is traceable.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> any wallet ledger movement or admin/support action (such as biller edits, config changes, account blocks, or refund approvals),</li>
+<li><strong>When</strong> the operation executes,</li>
+<li><strong>Then</strong> an immutable audit record is persisted capturing the actor (<code>who</code>), timestamp (<code>when</code>), action type, target entity, and reason/details (<code>why</code>).</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-26-daily-settlement-reconciliation-report">FR-26: Daily Settlement Reconciliation Report</h4>
+<ul>
+<li><strong>Priority:</strong> Should</li>
+<li><strong>User Story:</strong> As a finance operator, I want the system to compare daily internal payment records against each biller's settlement file and generate a discrepancy report so that mismatched statuses are flagged for review.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> a daily biller settlement file listing confirmed payments and amounts,</li>
+<li><strong>When</strong> the nightly reconciliation job runs against PayLink's payment records,</li>
+<li><strong>Then</strong> any <code>Unknown</code> payment present in the file is finalized to <code>Completed</code>, any <code>Unknown</code> payment absent from the file is marked <code>Failed</code> and refunded, and any discrepancy (such as a payment marked <code>Failed</code> in PayLink but listed as paid in the settlement file) is flagged in the reconciliation report for support review.</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-27-post-completion-refund-request--approval">FR-27: Post-Completion Refund Request &amp; Approval</h4>
+<ul>
+<li><strong>Priority:</strong> Could</li>
+<li><strong>User Story:</strong> As a customer, I want to request a refund for a completed payment and have a support employee approve it so that erroneous or disputed completed payments can be reversed safely.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> a payment in <code>Completed</code> state and a submitted customer refund request,</li>
+<li><strong>When</strong> an authenticated support employee approves the refund request,</li>
+<li><strong>Then</strong> the system creates compensating credit ledger entries returning the funds to the payer's <code>available_balance</code> and logs the approval in the audit trail.</li>
+</ul>
+</li>
+</ul>
+<h4 id="fr-28-admin-daily-financial--failure-totals-dashboard">FR-28: Admin Daily Financial &amp; Failure Totals Dashboard</h4>
+<ul>
+<li><strong>Priority:</strong> Could</li>
+<li><strong>User Story:</strong> As an admin, I want to view daily aggregated totals for completed payments, service fees earned, agent commissions paid, and failures per biller so that I can monitor business health.</li>
+<li><strong>Acceptance Criteria:</strong>
+<ul>
+<li><strong>Given</strong> processed transactions across one or more billers for a target date,</li>
+<li><strong>When</strong> an authenticated admin requests the daily summary report,</li>
+<li><strong>Then</strong> the system returns accurate decimal totals for payment volume, fees earned, commissions paid, and failure counts grouped by biller.</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="4-non-functional-requirements-measurable">4. Non-Functional Requirements (Measurable)</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">ID</th>
+<th style="text-align:left">Quality Attribute</th>
+<th style="text-align:left">Requirement Description</th>
+<th style="text-align:left">Measurable Target &amp; Verification Method</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>NFR-1</strong></td>
+<td style="text-align:left"><strong>Correctness &amp; Concurrency</strong></td>
+<td style="text-align:left">Concurrent payment requests from the same wallet and duplicate idempotency requests must never overdraw funds or double-charge.</td>
+<td style="text-align:left"><strong>0 double charges</strong> and <strong>0 negative balances</strong> across automated concurrency and idempotency integration tests (Hard Cases #1 &amp; #2).</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>NFR-2</strong></td>
+<td style="text-align:left"><strong>Performance (Throughput)</strong></td>
+<td style="text-align:left">The payment processing pipeline must sustain high transaction volume during peak billing days.</td>
+<td style="text-align:left"><strong>&gt;= 100 payments/second</strong> sustained for <strong>1 minute</strong> against mock billers without errors or timeouts.</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>NFR-3</strong></td>
+<td style="text-align:left"><strong>Resilience &amp; Fault Isolation</strong></td>
+<td style="text-align:left">Latency, timeouts, or outages from one biller (or the SMS provider) must not block payments to other billers or fail completed transactions.</td>
+<td style="text-align:left"><strong>100% availability</strong> for healthy billers when one mock biller is down/slow, and <strong>0 failed payments</strong> when the SMS mock fails (Hard Cases #3, #4, #5).</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>NFR-4</strong></td>
+<td style="text-align:left"><strong>Modifiability</strong></td>
+<td style="text-align:left">Onboarding a new biller or absorbing a biller API version change must be isolated to the integration layer and configuration.</td>
+<td style="text-align:left"><strong>0 files modified</strong> in core domain modules (<code>Accounts</code>, <code>Payment Processing</code>, <code>Fees</code>, <code>Notifications</code>) when adding a new biller or applying ElectroCo v2.</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>NFR-5</strong></td>
+<td style="text-align:left"><strong>Auditability &amp; Precision</strong></td>
+<td style="text-align:left">All financial calculations must use exact decimal arithmetic, and every balance change or admin action must be logged.</td>
+<td style="text-align:left"><strong>100% of money movements</strong> have a corresponding ledger + audit record (<code>who</code>, <code>when</code>, <code>why</code>), and <strong>0 floating-point types</strong> used for currency.</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>NFR-6</strong></td>
+<td style="text-align:left"><strong>Testability</strong></td>
+<td style="text-align:left">Core business rules, state transitions, and fee/fraud logic must be thoroughly covered by automated tests in CI.</td>
+<td style="text-align:left"><strong>&gt;= 70% line coverage</strong> on domain logic reported automatically in GitHub Actions on every push.</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="5-ambiguities--decisions-log">5. Ambiguities &amp; Decisions Log</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">#</th>
+<th style="text-align:left">Ambiguity / Question Identified</th>
+<th style="text-align:left">Options Considered</th>
+<th style="text-align:left">Final Team Decision</th>
+<th style="text-align:left">Impacted Modules / Diagrams</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>1</strong></td>
+<td style="text-align:left"><strong>Daily Limit Calculation Scope:</strong> Does the 5,000 / 30,000 EGP daily limit include the service fee, count <code>FundsHeld</code>/<code>Unknown</code> payments, and reset at midnight?</td>
+<td style="text-align:left">(A) Bill amount only vs. Total (<code>amount + fee</code>)<br>(B) Midnight Cairo time vs. Rolling 24h</td>
+<td style="text-align:left">Applies strictly to the principal bill amount (excluding service fee); counts <code>FundsHeld</code>, <code>SentToBiller</code>, <code>Unknown</code>, and <code>Completed</code> payments within the calendar day (<code>00:00–23:59 EET</code>).</td>
+<td style="text-align:left">Fraud Checks, Payment Processing, ER Diagram</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>2</strong></td>
+<td style="text-align:left"><strong>Single Payment Limit Scope (5–10,000 EGP):</strong> Do min/max limits apply to the bill amount or <code>bill + fee</code>?</td>
+<td style="text-align:left">(A) Bill amount only<br>(B) Total charged (<code>bill + fee</code>)</td>
+<td style="text-align:left">Applies strictly to the principal bill amount before adding PayLink's service fee.</td>
+<td style="text-align:left">Biller Catalog, Fraud Checks</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>3</strong></td>
+<td style="text-align:left"><strong>Agent Wallet &amp; Commission Mechanics (<code>FR-17</code>):</strong> Which wallet is debited when an agent pays for a customer, and what is the commission during a 0-EGP promotion?</td>
+<td style="text-align:left">(A) Agent's own pre-funded wallet is debited (cash collected at shop)<br>(B) Customer's wallet is debited</td>
+<td style="text-align:left"><strong>Option A:</strong> Agent's pre-funded wallet is held and debited for <code>amount + fee</code>, and credited <code>40%</code> of the fee upon <code>Completed</code>. During a 0-EGP promotion, commission is <code>0.00 EGP</code> (no commission ledger entry created).</td>
+<td style="text-align:left">Accounts &amp; Wallet, Fees &amp; Commissions, ER &amp; Sequence Diagrams</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>4</strong></td>
+<td style="text-align:left"><strong>Fee Refund Policy (<code>FR-27</code> vs. Failed Payments):</strong> When a <code>Completed</code> payment is refunded after support approval, is the service fee refunded too?</td>
+<td style="text-align:left">(A) Refund bill amount + fee (claw back agent commission)<br>(B) Refund bill amount only (fee non-refundable once service delivered)</td>
+<td style="text-align:left"><strong>Option B:</strong> For post-completion support-approved refunds (<code>FR-27</code>), only the principal bill amount is refunded; the service fee is non-refundable once the biller confirmed delivery. (For pre-completion failures <code>Failed -&gt; Refunded</code>, the entire held <code>amount + fee</code> is released.)</td>
+<td style="text-align:left">Accounts &amp; Wallet, Payment Processing, Refund Sequence Diagram</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>5</strong></td>
+<td style="text-align:left"><strong>Partial vs. Exact Bill Payments:</strong> Can customers pay less than the inquired bill amount for ElectroCo/AquaCo?</td>
+<td style="text-align:left">(A) Exact inquired amount required for utility bills; custom amount allowed for TopUpNet<br>(B) Partial payments allowed</td>
+<td style="text-align:left"><strong>Option A:</strong> Utility bills (ElectroCo, AquaCo) require paying the exact inquired bill amount; mobile top-ups (TopUpNet) allow custom amounts within <code>[5.00, 10,000.00] EGP</code>.</td>
+<td style="text-align:left">Biller Integration, Payment Processing</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>6</strong></td>
+<td style="text-align:left"><strong>TopUpNet Timeout vs. Async Callback:</strong> Does the 10-second timeout apply only to TopUpNet's initial <code>&quot;accepted&quot;</code> response, or does the payment enter <code>Unknown</code> until the callback arrives?</td>
+<td style="text-align:left">(A) 10s timeout applies to initial HTTP <code>&quot;accepted&quot;</code> ACK; payment stays <code>SentToBiller</code> awaiting callback<br>(B) Transitions to <code>Unknown</code> if callback takes &gt;10s</td>
+<td style="text-align:left"><strong>Option A:</strong> The 10-second HTTP timeout applies to TopUpNet's initial synchronous <code>&quot;accepted&quot;</code> response. Once <code>&quot;accepted&quot;</code> is received, the payment remains in <code>SentToBiller</code> awaiting the async callback (and falls back to scheduled status re-queries if no callback arrives within 1 minute).</td>
+<td style="text-align:left">Payment Processing, Biller Integration, State Diagram</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>7</strong></td>
+<td style="text-align:left"><strong>Velocity Rule (<code>&gt;5 payments in 60s</code>) Edge Cases:</strong> Do <code>Rejected</code> attempts count toward the 5-payment threshold, and does the 10-minute block auto-expire?</td>
+<td style="text-align:left">(A) Count all initiated attempts; auto-expire block after 10 minutes<br>(B) Count only non-rejected attempts</td>
+<td style="text-align:left"><strong>Option A:</strong> All payment initiation attempts within a rolling 60-second window count toward the 5-payment threshold; the 6th attempt triggers an automatic 10-minute block that expires automatically after 10 minutes.</td>
+<td style="text-align:left">Fraud Checks, Accounts &amp; Wallet</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>8</strong></td>
+<td style="text-align:left"><strong>Overlapping Promotions (<code>FR-24</code>):</strong> How does the system guarantee only <em>one</em> biller has a 0-EGP fee during a promotion period?</td>
+<td style="text-align:left">(A) Reject admin creation/update if date ranges overlap an active promotion<br>(B) Latest promotion overrides</td>
+<td style="text-align:left"><strong>Option A:</strong> The admin configuration endpoint validates promotion date intervals and rejects any new or updated promotion whose <code>[start_date, end_date]</code> overlaps an existing promotion.</td>
+<td style="text-align:left">Fees &amp; Commissions, Admin API</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>9</strong></td>
+<td style="text-align:left"><strong>Idempotency Key Scope &amp; Payload Mismatch (<code>FR-10</code>):</strong> Is the key scoped per customer, and what happens if the same key is sent with a different amount/meter?</td>
+<td style="text-align:left">(A) Scoped per account; return <code>HTTP 409 Conflict</code> if request payload differs from original<br>(B) Globally unique key</td>
+<td style="text-align:left"><strong>Option A:</strong> Idempotency keys are scoped per payer account (<code>account_id + idempotency_key</code>). Reusing a key with an identical payload returns the original response; reusing it with a modified payload returns <code>HTTP 409 Conflict</code>.</td>
+<td style="text-align:left">Payment Processing, API Contract</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>10</strong></td>
+<td style="text-align:left"><strong>Blocked Account Scope (<code>FR-21</code>):</strong> When an account is blocked, can in-flight <code>SentToBiller</code> callbacks/retries and wallet top-ups still complete?</td>
+<td style="text-align:left">(A) Block only new payment initiations; allow in-flight callbacks/reconciliation to settle<br>(B) Freeze all wallet activity</td>
+<td style="text-align:left"><strong>Option A:</strong> Blocking an account rejects all new payment initiations and wallet top-ups, while allowing already in-flight <code>SentToBiller</code>/<code>Unknown</code> payments to settle via callbacks, retries, or reconciliation so funds are not stranded.</td>
+<td style="text-align:left">Accounts &amp; Wallet, Payment Processing</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>11</strong></td>
+<td style="text-align:left"><strong>NetCo Batch Integration Scope (<code>FR-15</code>):</strong> Since NetCo is marked optional in <code>FR-15</code>, is it included in Phase 2 implementation?</td>
+<td style="text-align:left">(A) Implement ElectroCo, AquaCo, and TopUpNet; model NetCo in catalog/docs as future extension<br>(B) Implement all four</td>
+<td style="text-align:left"><strong>Option A:</strong> Core implementation targets the three live billers (ElectroCo, AquaCo, TopUpNet), while NetCo is modeled in the Biller Catalog and adapter architecture to demonstrate zero-core-change extensibility.</td>
+<td style="text-align:left">Biller Catalog, Biller Integration</td>
+</tr>
+</tbody>
+</table>
+
+</body>
+</html>

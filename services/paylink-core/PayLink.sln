@@ -7,6 +7,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PayLink.Api", "PayLink.Api\
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PayLink.Tests", "PayLink.Tests\PayLink.Tests.csproj", "{0A932A0F-B5C9-43B0-B34D-54F8D577EBC6}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PayLink.PaymentProcessing", "PayLink.PaymentProcessing\PayLink.PaymentProcessing.csproj", "{3A43AA5A-242E-4B8C-A755-C95FCD77E16E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -24,5 +26,9 @@ Global
 		{0A932A0F-B5C9-43B0-B34D-54F8D577EBC6}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{0A932A0F-B5C9-43B0-B34D-54F8D577EBC6}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{0A932A0F-B5C9-43B0-B34D-54F8D577EBC6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3A43AA5A-242E-4B8C-A755-C95FCD77E16E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3A43AA5A-242E-4B8C-A755-C95FCD77E16E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3A43AA5A-242E-4B8C-A755-C95FCD77E16E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3A43AA5A-242E-4B8C-A755-C95FCD77E16E}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
