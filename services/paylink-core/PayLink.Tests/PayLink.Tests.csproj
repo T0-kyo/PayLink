@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PayLink.Api\PayLink.Api.csproj" />
+    <ProjectReference Include="..\PayLink.PaymentProcessing\PayLink.PaymentProcessing.csproj" />
   </ItemGroup>
 
 </Project>
