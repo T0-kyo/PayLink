@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/Modules/">
+    <Project Path="Modules/PayLink.PaymentProcessing/PayLink.PaymentProcessing.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="Tests/PayLink.IntegrationTests/PayLink.IntegrationTests.csproj" />
+    <Project Path="Tests/PayLink.UnitTests/PayLink.UnitTests.csproj" />
+  </Folder>
+  <Project Path="PayLink.Contracts/PayLink.Contracts.csproj" />
+  <Project Path="PayLink.Host/PayLink.Host.csproj" />
+  <Project Path="PayLink.Shared/PayLink.Shared.csproj" />
+</Solution>

@@ -2,35 +2,35 @@ name: PayLink CI Pipeline
 
 on:
   push:
-    branches: [ main, "**" ]
+    branches: [ main ]
   pull_request:
     branches: [ main ]
 
 jobs:
   build-lint-test:
-    name: Build, Lint & Test (.NET)
+    name: Build, Lint & Test (.NET 10)
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
 
-      - name: Setup .NET 8 SDK
-        uses: actions/setup-dotnet@v5
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '10.0.x'
 
       - name: Restore dependencies
-        run: dotnet restore services/paylink-core/PayLink.sln
+        run: dotnet restore Backend/Backend.slnx
 
       - name: Lint code formatting (dotnet format)
-        run: dotnet format services/paylink-core/PayLink.sln --verify-no-changes --no-restore
+        run: dotnet format Backend/Backend.slnx --verify-no-changes --no-restore
 
       - name: Build solution
-        run: dotnet build services/paylink-core/PayLink.sln --configuration Release --no-restore
+        run: dotnet build Backend/Backend.slnx --configuration Release --no-restore
 
-      - name: Run unit tests
-        run: dotnet test services/paylink-core/PayLink.sln --configuration Release --no-build --verbosity normal
+      - name: Run tests
+        run: dotnet test Backend/Backend.slnx --configuration Release --no-build --verbosity minimal
 
   docker-verify:
     name: Verify Docker Compose Stack
@@ -39,7 +39,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
 
       - name: Build and start Docker Compose stack
         run: docker compose up -d --build
@@ -54,6 +54,7 @@ jobs:
             echo "Waiting for API to become healthy..."
             sleep 2
           done
+          echo "API failed to start. Printing logs:"
           docker compose logs
           exit 1
 
