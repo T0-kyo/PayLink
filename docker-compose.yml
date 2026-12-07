@@ -1,20 +1,3 @@
-x-dotnet-service: &dotnet-service-template
-  build:
-    context: .
-    dockerfile: docker/Dockerfile.dotnet
-  restart: unless-stopped
-  networks:
-    - paylink-net
-  depends_on:
-    postgres:
-      condition: service_healthy
-  healthcheck:
-    test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
-    interval: 10s
-    timeout: 5s
-    retries: 5
-    start_period: 10s
-
 services:
   postgres:
     image: postgres:16-alpine
@@ -37,19 +20,27 @@ services:
       retries: 5
 
   paylink-core:
-    <<: *dotnet-service-template
     container_name: paylink-core
     build:
-      context: .
-      dockerfile: docker/Dockerfile.dotnet
-      args:
-        SERVICE_PATH: services/paylink-core
-        PROJECT_NAME: PayLink.Api
+      context: ./Backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
     ports:
       - "${CORE_API_PORT:-8080}:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-paylink_db};Username=${POSTGRES_USER:-paylink};Password=${POSTGRES_PASSWORD:-paylink_dev_secret}"
+    networks:
+      - paylink-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
 networks:
   paylink-net:
