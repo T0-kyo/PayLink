@@ -17,3 +17,4 @@
 // Add packages
 
 ~/PayLink/Backend/Modules/YOUR_MODULE_NAME$ dotnet add package MediatR
+~/PayLink/Backend/Modules/YOUR_MODULE_NAME$ dotnet add package Npgsql.EntityFrameworkCore.PostgreSQL --version 10.0.4
