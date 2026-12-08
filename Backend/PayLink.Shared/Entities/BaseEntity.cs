@@ -8,7 +8,7 @@ public abstract class BaseEntity
 
     protected BaseEntity()
     {
-        Id = Guid.CreateVersion7(); 
+        Id = Guid.CreateVersion7();
         CreatedAt = DateTime.UtcNow;
     }
 

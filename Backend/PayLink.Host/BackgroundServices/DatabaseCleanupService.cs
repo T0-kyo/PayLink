@@ -14,7 +14,7 @@ public class DatabaseCleanupService : BackgroundService
     private readonly ILogger<DatabaseCleanupService> _logger;
 
     public DatabaseCleanupService(
-        IServiceProvider serviceProvider, 
+        IServiceProvider serviceProvider,
         IOptions<CleanupSettings> settings,
         ILogger<DatabaseCleanupService> logger)
     {

@@ -14,7 +14,7 @@ public class GlobalExceptionHandler : IExceptionHandler
     {
         _logger = logger;
     }
-    
+
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
         var problemDetails = new ProblemDetails() { Instance = httpContext.Request.Path };
@@ -34,7 +34,7 @@ public class GlobalExceptionHandler : IExceptionHandler
         problemDetails.Status = httpContext.Response.StatusCode;
         _logger.LogError(exception, "An exception occurred: {ExceptionType}", exception.GetType().Name);
         await httpContext.Response.WriteAsJsonAsync(problemDetails, cancellationToken);
-        
+
         return true;
     }
 }

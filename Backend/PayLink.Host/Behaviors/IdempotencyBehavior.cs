@@ -64,7 +64,7 @@ public class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior<TReque
             };
 
             _dbContext.IdempotencyRecords.Add(newRecord);
-            
+
             try
             {
                 await _dbContext.SaveChangesAsync(cancellationToken);
@@ -78,10 +78,10 @@ public class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior<TReque
         var response = await next();
 
         existingRecord ??= await _dbContext.IdempotencyRecords.FirstAsync(x => x.Key == idempotentCommand.IdempotencyKey, cancellationToken);
-        
+
         existingRecord.Status = IdempotencyStatus.Completed;
         existingRecord.ResponseBody = JsonSerializer.Serialize(response);
-        
+
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         return response;

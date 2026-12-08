@@ -20,6 +20,6 @@ public record Money
 
     public static implicit operator decimal(Money money) => money.Amount;
     public static implicit operator Money(decimal amount) => new(amount);
-    
+
     public override string ToString() => $"{Amount:F2} EGP";
 }

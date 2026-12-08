@@ -16,7 +16,7 @@ public class OutboxBackgroundService : BackgroundService
     private readonly ILogger<OutboxBackgroundService> _logger;
 
     public OutboxBackgroundService(
-        IServiceProvider serviceProvider, 
+        IServiceProvider serviceProvider,
         IOptions<OutboxSettings> settings,
         ILogger<OutboxBackgroundService> logger)
     {
@@ -81,9 +81,9 @@ public class OutboxBackgroundService : BackgroundService
                         }
                         else
                         {
-                            message.ProcessedOn = null; 
+                            message.ProcessedOn = null;
                         }
-                    }            
+                    }
                 });
 
                 await Task.WhenAll(tasks);

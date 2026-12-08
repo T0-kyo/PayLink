@@ -10,7 +10,7 @@ using PayLink.PaymentProcessing;
 using PayLink.PaymentProcessing.Endpoints;
 
 
-DotNetEnv.Env.Load("../../.env"); 
+DotNetEnv.Env.Load("../../.env");
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -38,7 +38,7 @@ builder.Services.Configure<CleanupSettings>(
 builder.Services.AddDbContext<PayLinkDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-builder.Services.AddScoped<IApplicationDbContext>(provider => 
+builder.Services.AddScoped<IApplicationDbContext>(provider =>
     provider.GetRequiredService<PayLinkDbContext>());
 
 builder.Services.AddMediatR(cfg =>
