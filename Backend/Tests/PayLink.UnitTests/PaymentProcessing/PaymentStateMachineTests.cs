@@ -1,4 +1,5 @@
 using PayLink.PaymentProcessing.Domain;
+using PayLink.Shared.Exceptions;
 
 namespace PayLink.Tests.PaymentProcessing;
 
@@ -79,11 +80,11 @@ public class PaymentStateMachinetests
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(-50.00)]
-    public void NewPayment_WithNonPositiveAmount_ShouldThrowArgumentOutOfRangeException(decimal invalidAmount)
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new Payment(Guid.NewGuid(), "ELECTRO_CO", invalidAmount));
-    }
+[InlineData(0)]
+[InlineData(-50)]
+public void NewPayment_WithNonPositiveAmount_ShouldThrowDomainException(decimal invalidAmount)
+{
+    Assert.Throws<DomainException>(() =>
+        new Payment(Guid.NewGuid(), "ELECTRO_CO", invalidAmount));
+}
 }

@@ -38,6 +38,7 @@ public sealed class FailedState : PaymentStateBase
 public sealed class CompletedState : PaymentStateBase
 {
     public override PaymentStatus Status => PaymentStatus.Completed;
+    public override IPaymentState MarkRefunded() => new RefundedState();
 }
 
 public sealed class RejectedState : PaymentStateBase
