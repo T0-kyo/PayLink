@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="Moq" Version="4.21.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -26,6 +27,7 @@
     <ProjectReference Include="..\..\Modules\PayLink.PaymentProcessing\PayLink.PaymentProcessing.csproj" />
     <ProjectReference Include="..\..\PayLink.Shared\PayLink.Shared.csproj" />
     <ProjectReference Include="..\..\PayLink.Contracts\PayLink.Contracts.csproj" />
+    <ProjectReference Include="..\..\Modules\PayLink.BillerIntegration\PayLink.BillerIntegration.csproj" />
   </ItemGroup>
 
 </Project>
