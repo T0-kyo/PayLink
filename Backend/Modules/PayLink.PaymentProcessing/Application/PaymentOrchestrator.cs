@@ -1,11 +1,11 @@
-using PayLink.PaymentProcessing.Domain.Fraud;
-using PayLink.PaymentProcessing.Domain;
-using PayLink.PaymentProcessing.Ports;
-using PayLink.Contracts.Payments;
+using MediatR;
 using PayLink.Contracts.Billers;
-using PayLink.Contracts.Wallet;
 using PayLink.Contracts.Fees;
-
+using PayLink.Contracts.Payments;
+using PayLink.Contracts.Wallet;
+using PayLink.PaymentProcessing.Domain;
+using PayLink.PaymentProcessing.Domain.Fraud;
+using PayLink.PaymentProcessing.Infrastructure.Persistence;
 
 namespace PayLink.PaymentProcessing.Application;
 
@@ -15,32 +15,29 @@ public class PaymentOrchestrator(
     IWalletService wallet,
     IFeeCalculator fees,
     IBillerGateway biller,
-    IEventPublisher events)
+    IPublisher mediator)
 {
-    public async Task<Payment> ProcessAsync(ProcessPaymentCommand command, CancellationToken ct = default)
+    public async Task<Payment> ProcessAsync(ProcessPaymentCommand command,FraudCheckContext fraudContext, CancellationToken ct = default)
     {
-        var existing = await repo.GetByIdempotencyKeyAsync(command.IdempotencyKey, ct);
-        if (existing is not null)
-            return existing;
-
         var payment = new Payment(command.AccountId, command.BillerCode, command.Amount);
 
-        var fraudResult = fraudChain.Handle(command.FraudContext);
+        var fraudResult = fraudChain.Handle(fraudContext);
         if (!fraudResult.IsAllowed)
         {
             payment.MarkRejected(fraudResult.Reason ?? "Fraud check failed.");
-            await repo.SaveAsync(payment, command.IdempotencyKey, ct);
+            await repo.SaveAsync(payment, ct);
             return payment;
         }
 
         var fee = await fees.CalculateFeeAsync(command.BillerCode, command.Amount, command.AccountId, ct);
+        payment.SetFee(fee);
         var totalAmount = command.Amount + fee;
 
         var held = await wallet.HoldFundsAsync(command.AccountId, payment.Id, totalAmount, ct);
         if (!held)
         {
             payment.MarkRejected("Insufficient funds.");
-            await repo.SaveAsync(payment, command.IdempotencyKey, ct);
+            await repo.SaveAsync(payment, ct);
             return payment;
         }
 
@@ -59,7 +56,7 @@ public class PaymentOrchestrator(
             case BillerPaymentOutcome.Completed:
                 payment.MarkCompleted();
                 await wallet.CaptureHoldAsync(command.AccountId, payment.Id, totalAmount, ct);
-                await events.PublishCompletedAsync(
+                await mediator.Publish(
                     new PaymentCompletedEvent(
                         payment.Id,
                         command.AccountId,
@@ -75,7 +72,7 @@ public class PaymentOrchestrator(
                 payment.MarkFailed(reason);
                 await wallet.ReleaseHoldAsync(command.AccountId, payment.Id, totalAmount, ct);
                 payment.MarkRefunded();
-                await events.PublishFailedAsync(
+                await mediator.Publish(
                     new PaymentFailedEvent(
                         payment.Id,
                         command.AccountId,
@@ -91,7 +88,7 @@ public class PaymentOrchestrator(
                 break;
         }
 
-        await repo.SaveAsync(payment, command.IdempotencyKey, ct);
+        await repo.SaveAsync(payment, ct);
         return payment;
     }
 }

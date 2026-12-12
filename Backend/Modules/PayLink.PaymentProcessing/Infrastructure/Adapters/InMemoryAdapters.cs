@@ -1,27 +1,8 @@
-using System.Collections.Concurrent;
-using PayLink.PaymentProcessing.Domain;
-using PayLink.PaymentProcessing.Ports;
 using PayLink.Contracts.Billers;
-using PayLink.Contracts.Payments;
-using PayLink.Contracts.Wallet;
 using PayLink.Contracts.Fees;
+using PayLink.Contracts.Wallet;
 
-
-namespace PayLink.PaymentProcessing.Adapters;
-
-public class InMemoryPaymentRepository : IPaymentRepository
-{
-    private readonly ConcurrentDictionary<string, Payment> _store = new();
-
-    public Task<Payment?> GetByIdempotencyKeyAsync(string key, CancellationToken ct = default) =>
-        Task.FromResult(_store.TryGetValue(key, out var payment) ? payment : null);
-
-    public Task SaveAsync(Payment payment, string idempotencyKey, CancellationToken ct = default)
-    {
-        _store[idempotencyKey] = payment;
-        return Task.CompletedTask;
-    }
-}
+namespace PayLink.PaymentProcessing.Infrastructure.Adapters;
 
 public class StubWallet : IWalletService
 {
@@ -48,13 +29,7 @@ public class StubBillerGateway : IBillerGateway
 
     public Task<BillerPaymentResult> PayAsync(Guid paymentId, string billerCode, string customerReference, decimal amount, CancellationToken ct = default) =>
         Task.FromResult(new BillerPaymentResult(BillerPaymentOutcome.Completed, ExternalReference: $"EXT-{paymentId:N}"));
-}
 
-public class StubEventPublisher : IEventPublisher
-{
-    public Task PublishCompletedAsync(PaymentCompletedEvent evt, CancellationToken ct = default) =>
-        Task.CompletedTask;
-
-    public Task PublishFailedAsync(PaymentFailedEvent evt, CancellationToken ct = default) =>
-        Task.CompletedTask;
+    public Task<BillerPaymentResult> CheckPaymentStatusAsync(Guid paymentId, string billerCode, CancellationToken ct = default) =>
+        Task.FromResult(new BillerPaymentResult(BillerPaymentOutcome.Completed, ExternalReference: $"EXT-{paymentId:N}"));
 }

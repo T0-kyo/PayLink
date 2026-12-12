@@ -18,3 +18,10 @@ public record PaymentFailedEvent(
     decimal Amount,
     string Reason,
     DateTimeOffset OccurredAt) : INotification;
+
+public record RefundApprovedEvent(
+    Guid RefundRequestId,
+    Guid PaymentId,
+    Guid AccountId,
+    decimal Amount,
+    DateTimeOffset OccurredAt) : INotification;

@@ -1,55 +1,113 @@
 using PayLink.PaymentProcessing.Domain.States;
+using PayLink.Shared.Entities;
+using PayLink.Shared.Exceptions;
+using PayLink.Shared.ValueObjects;
 
 namespace PayLink.PaymentProcessing.Domain;
 
-public class Payment
+public class Payment : BaseEntity
 {
-    private IPaymentState _state;
+    private IPaymentState? _state;
 
-    public Guid Id { get; }
-    public Guid AccountId { get; }
-    public string BillerCode { get; }
-    public decimal Amount { get; }
+    public Guid AccountId { get; private set; }
+    public string BillerCode { get; private set; } = string.Empty;
+    public Money Amount { get; private set; } = new(0m);
+    public Money Fee { get; private set; } = new(0m);
+    public PaymentStatus Status { get; private set; }
     public string? FailureReason { get; private set; }
-    public PaymentStatus Status => _state.Status;
+    public int RetryCount { get; private set; }
+    public DateTime? NextRetryAt { get; private set; }
 
-    public Payment(Guid accountId, string billerCode, decimal amount)
+    private IPaymentState CurrentState => _state ??= ResolveState(Status);
+
+    // Required by EF Core when loading rows from PostgreSQL
+    private Payment() { }
+
+    public Payment(Guid accountId, string billerCode, Money amount)
     {
         if (string.IsNullOrWhiteSpace(billerCode))
             throw new ArgumentException("Biller code is required.", nameof(billerCode));
-        if (amount <= 0)
-            throw new ArgumentOutOfRangeException(nameof(amount), "Amount must be greater than zero.");
+        if (amount is null || amount.Amount <= 0)
+            throw new DomainException("Amount must be greater than zero.");
 
-        Id = Guid.NewGuid();
         AccountId = accountId;
         BillerCode = billerCode;
         Amount = amount;
+        Status = PaymentStatus.Initiated;
         _state = new InitiatedState();
     }
 
-    public Payment(Guid id, Guid accountId, string billerCode, decimal amount)
+    public Payment(Guid id, Guid accountId, string billerCode, Money amount)
         : this(accountId, billerCode, amount)
     {
         Id = id;
     }
 
-    public void MarkFundsHeld() => _state = _state.MarkFundsHeld();
+    public void SetFee(Money fee)
+    {
+        Fee = fee;
+        MarkAsUpdated();
+    }
+
+    public void MarkFundsHeld() => TransitionTo(CurrentState.MarkFundsHeld());
 
     public void MarkRejected(string reason)
     {
-        _state = _state.MarkRejected(reason);
+        TransitionTo(CurrentState.MarkRejected(reason));
         FailureReason = reason;
     }
 
-    public void MarkSentToBiller() => _state = _state.MarkSentToBiller();
-    public void MarkCompleted() => _state = _state.MarkCompleted();
+    public void MarkSentToBiller() => TransitionTo(CurrentState.MarkSentToBiller());
+    public void MarkCompleted()
+    {
+        TransitionTo(CurrentState.MarkCompleted());
+        NextRetryAt = null;
+    }
 
     public void MarkFailed(string reason)
     {
-        _state = _state.MarkFailed(reason);
+        TransitionTo(CurrentState.MarkFailed(reason));
         FailureReason = reason;
+        NextRetryAt = null;
     }
 
-    public void MarkUnknown() => _state = _state.MarkUnknown();
-    public void MarkRefunded() => _state = _state.MarkRefunded();
+    public void MarkUnknown(){
+        TransitionTo(CurrentState.MarkUnknown());
+        RetryCount = 0;
+        NextRetryAt = DateTime.UtcNow.AddMinutes(1);
+    }
+
+    public void RecordUnknownRetry()
+    {
+        RetryCount++;
+        NextRetryAt = RetryCount switch
+        {
+            1 => DateTime.UtcNow.AddMinutes(5),
+            2 => DateTime.UtcNow.AddMinutes(15),
+            _ => null // Max retries (1m, 5m, 15m) reached
+        };
+        MarkAsUpdated();
+    }
+
+    public void MarkRefunded() => TransitionTo(CurrentState.MarkRefunded());
+
+    private void TransitionTo(IPaymentState nextState)
+    {
+        _state = nextState;
+        Status = nextState.Status;
+        MarkAsUpdated();
+    }
+
+    private static IPaymentState ResolveState(PaymentStatus status) => status switch
+    {
+        PaymentStatus.Initiated => new InitiatedState(),
+        PaymentStatus.FundsHeld => new FundsHeldState(),
+        PaymentStatus.Rejected => new RejectedState(),
+        PaymentStatus.SentToBiller => new SentToBillerState(),
+        PaymentStatus.Completed => new CompletedState(),
+        PaymentStatus.Failed => new FailedState(),
+        PaymentStatus.Unknown => new UnknownState(),
+        PaymentStatus.Refunded => new RefundedState(),
+        _ => throw new InvalidOperationException($"Unknown payment status: {status}")
+    };
 }

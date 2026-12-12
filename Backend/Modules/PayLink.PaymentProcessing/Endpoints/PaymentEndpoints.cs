@@ -1,10 +1,9 @@
+using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
-
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using PayLink.PaymentProcessing.Application;
-using PayLink.PaymentProcessing.Domain.Fraud;
 
 namespace PayLink.PaymentProcessing.Endpoints;
 
@@ -14,9 +13,10 @@ public record CreatePaymentRequest(
     string CustomerReference,
     decimal Amount,
     bool IsAccountBlocked = false,
-    bool IsVerified = true,
-    int PaymentsInLastMinute = 1,
-    decimal SpentToday = 0m);
+    bool IsVerified = true);
+
+public record SubmitRefundRequest(Guid AccountId, string Reason);
+public record ReviewRefundRequest(bool Approved, string? Notes);
 
 public static class PaymentEndpoints
 {
@@ -25,7 +25,7 @@ public static class PaymentEndpoints
         app.MapPost("/api/payments", async (
             [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
             [FromBody] CreatePaymentRequest request,
-            PaymentOrchestrator orchestrator,
+            IMediator mediator,
             CancellationToken ct) =>
         {
             if (string.IsNullOrWhiteSpace(idempotencyKey))
@@ -37,27 +37,65 @@ public static class PaymentEndpoints
                 BillerCode: request.BillerCode,
                 CustomerReference: request.CustomerReference,
                 Amount: request.Amount,
-                FraudContext: new FraudCheckContext(
-                    request.IsAccountBlocked,
-                    request.IsVerified,
-                    request.PaymentsInLastMinute,
-                    request.SpentToday,
-                    request.Amount));
+                IsAccountBlocked: request.IsAccountBlocked,
+                IsVerified: request.IsVerified);
 
-            var payment = await orchestrator.ProcessAsync(command, ct);
+            var payment = await mediator.Send(command, ct);
 
             return Results.Ok(new
             {
                 payment.Id,
                 payment.AccountId,
                 payment.BillerCode,
-                payment.Amount,
+                Amount = payment.Amount.Amount,
                 Status = payment.Status.ToString(),
                 payment.FailureReason
             });
         })
         .WithName("ProcessPayment");
 
+        app.MapPost("/api/payments/{paymentId:guid}/refund", async (
+            Guid paymentId,
+            [FromBody] SubmitRefundRequest request,
+            IMediator mediator,
+            CancellationToken ct) =>
+        {
+            var refund = await mediator.Send(
+                new RequestRefundCommand(paymentId, request.AccountId, request.Reason),
+                ct);
+
+            return Results.Created($"/api/refunds/{refund.Id}", new
+            {
+                refund.Id,
+                refund.PaymentId,
+                refund.AccountId,
+                Amount = refund.Amount.Amount,
+                refund.Reason,
+                Status = refund.Status.ToString()
+            });
+        })
+        .WithName("RequestRefund");
+
+        app.MapPost("/api/refunds/{refundId:guid}/review", async (
+            Guid refundId,
+            [FromBody] ReviewRefundRequest request,
+            IMediator mediator,
+            CancellationToken ct) =>
+        {
+            var refund = await mediator.Send(
+                new ReviewRefundCommand(refundId, request.Approved, request.Notes),
+                ct);
+
+            return Results.Ok(new
+            {
+                refund.Id,
+                refund.PaymentId,
+                Status = refund.Status.ToString(),
+                refund.ReviewerNotes,
+                refund.ReviewedAt
+            });
+        })
+        .WithName("ReviewRefund");
         return app;
     }
 }
