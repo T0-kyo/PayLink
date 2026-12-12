@@ -51,4 +51,27 @@ public class BillerFactoryTests
         // Assert
         Assert.IsType<ElectroCoAdapter>(result);
     }
+
+    [Fact]
+    public void GetAdapter_WhenBillerCodeHasWhitespace_ReturnsAquaCoAdapter()
+    {
+        // Arrange
+        var adapters = new List<IBillerAdapter>
+        {
+            new ElectroCoAdapter(),
+            new AquaCoAdapter(),
+            new TopUpNetAdapter(),
+            new NetCoAdapter()
+        };
+        
+        var factory = new BillerAdapterFactory(adapters);
+
+
+        // Act
+        var result = factory.GetAdapter("  AQUA  ");
+
+
+        // Assert
+        Assert.IsType<AquaCoAdapter>(result);
+    }
 }
