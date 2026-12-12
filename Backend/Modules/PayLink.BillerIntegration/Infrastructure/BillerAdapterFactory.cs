@@ -15,6 +15,11 @@ public class BillerAdapterFactory
 
     public IBillerAdapter GetAdapter(string billerCode)
     {
-        return null!;
+        var adapter = _adapters.FirstOrDefault(a => a.BillerCode == billerCode);
+        
+        if (adapter == null)
+            throw new BillerNotSupportedException(billerCode);
+
+        return adapter;
     }
 }
