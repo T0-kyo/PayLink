@@ -108,4 +108,17 @@ public class BillerFactoryTests
         // Act & Assert
         Assert.Throws<BillerNotSupportedException>(() => factory.GetAdapter("ELECTRO"));
     }
+
+    [Fact]
+    public void GetAdapter_WhenBillerCodeIsNullOrEmpty_ThrowsBillerNotSupportedException()
+    {
+        // Arrange
+        var adapters = new List<IBillerAdapter> { new ElectroCoAdapter() };
+        var factory = new BillerAdapterFactory(adapters);
+
+        // Act & Assert
+        Assert.Throws<BillerNotSupportedException>(() => factory.GetAdapter(null!));
+        Assert.Throws<BillerNotSupportedException>(() => factory.GetAdapter(""));
+        Assert.Throws<BillerNotSupportedException>(() => factory.GetAdapter("   "));
+    }
 }
