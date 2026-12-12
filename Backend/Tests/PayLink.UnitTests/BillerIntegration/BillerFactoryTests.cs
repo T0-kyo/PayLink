@@ -24,7 +24,30 @@ public class BillerFactoryTests
         // Act
         var result = factory.GetAdapter("ELECTRO");
         
+
+        // Assert
+        Assert.IsType<ElectroCoAdapter>(result);
+    }
+
+    [Fact]
+    public void GetAdapter_WhenBillerCodeIsLowercase_ReturnsElectroCoAdapter()
+    {
+        // Arrange
+        var adapters = new List<IBillerAdapter>
+        {
+            new ElectroCoAdapter(),
+            new AquaCoAdapter(),
+            new TopUpNetAdapter(),
+            new NetCoAdapter()
+        };
         
+        var factory = new BillerAdapterFactory(adapters);
+
+
+        // Act
+        var result = factory.GetAdapter("electro");
+
+
         // Assert
         Assert.IsType<ElectroCoAdapter>(result);
     }
