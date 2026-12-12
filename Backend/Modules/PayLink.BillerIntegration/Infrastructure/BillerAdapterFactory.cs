@@ -15,6 +15,9 @@ public class BillerAdapterFactory
 
     public IBillerAdapter GetAdapter(string billerCode)
     {
+        if (string.IsNullOrWhiteSpace(billerCode))
+            throw new BillerNotSupportedException(billerCode ?? "NULL");
+
         var trimmedCode = billerCode.Trim();
 
         var adapter = _adapters.FirstOrDefault(a => 
