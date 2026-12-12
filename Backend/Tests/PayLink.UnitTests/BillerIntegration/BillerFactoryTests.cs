@@ -92,8 +92,20 @@ public class BillerFactoryTests
         // Act & Assert
         var exception = Assert.Throws<BillerNotSupportedException>(() => factory.GetAdapter("UNKNOWN"));
 
-        
+
         // Optional: We can also assert that the error message contains the bad biller code
         Assert.Contains("UNKNOWN", exception.Message);
+    }
+
+    [Fact]
+    public void GetAdapter_WhenAdapterListIsEmpty_ThrowsBillerNotSupportedException()
+    {
+        // Arrange
+        var emptyAdapters = new List<IBillerAdapter>(); // Empty list
+        var factory = new BillerAdapterFactory(emptyAdapters);
+
+
+        // Act & Assert
+        Assert.Throws<BillerNotSupportedException>(() => factory.GetAdapter("ELECTRO"));
     }
 }
