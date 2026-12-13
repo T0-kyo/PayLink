@@ -2,7 +2,7 @@ using PayLink.Contracts.Billers;
 
 namespace PayLink.BillerIntegration.Infrastructure.Adapters;
 
-public class NetCoAdapter : IBillerAdapter
+public class NetCoAdapter : IBillerAdapter, ISettlementAdapter
 {
     private readonly IHttpClientFactory _httpClientFactory;
 

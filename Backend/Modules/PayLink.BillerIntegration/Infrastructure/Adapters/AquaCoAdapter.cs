@@ -1,3 +1,7 @@
+using System.Net;
+using System.Text;
+using System.Xml.Linq;
+using PayLink.BillerIntegration.Domain.Exceptions;
 using PayLink.Contracts.Billers;
 
 
@@ -7,7 +11,6 @@ public class AquaCoAdapter : IBillerAdapter
 {
     private readonly IHttpClientFactory _httpClientFactory;
 
-    
     public AquaCoAdapter(IHttpClientFactory httpClientFactory)
     {
         _httpClientFactory = httpClientFactory;
@@ -15,9 +18,76 @@ public class AquaCoAdapter : IBillerAdapter
 
     public string BillerCode => "AQUA";
 
-    public Task<decimal> InquireAsync(string customerReference, CancellationToken ct = default) => Task.FromResult(0m);
+    public async Task<decimal> InquireAsync(string customerReference, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(customerReference))
+            throw new BillerValidationException("Customer reference cannot be empty.");
 
-    public Task<BillerPaymentResult> PayAsync(Guid paymentId, string customerReference, decimal amount, CancellationToken ct = default) => Task.FromResult<BillerPaymentResult>(null!);
+        var client = _httpClientFactory.CreateClient();
+        
+        // Build SOAP XML Payload
+        var xmlPayload = $"<InquiryRequest><MeterNumber>{customerReference}</MeterNumber></InquiryRequest>";
+        var content = new StringContent(xmlPayload, Encoding.UTF8, "text/xml");
 
-    public Task<string> GetSettlementFileAsync(DateTime date, CancellationToken ct = default) => Task.FromResult(string.Empty);
+        var response = await client.PostAsync("/api/inquiry", content, ct);
+
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            throw new BillerInquiryFailedException($"Meter number '{customerReference}' was not found at AquaCo.");
+
+        if (!response.IsSuccessStatusCode)
+            throw new BillerServiceUnavailableException("AquaCo");
+
+        var xmlResponse = await response.Content.ReadAsStringAsync(ct);
+        
+        // Parse the XML response
+        var doc = XDocument.Parse(xmlResponse);
+        var amountStr = doc.Root?.Element("BillAmount")?.Value;
+
+        if (decimal.TryParse(amountStr, out var amount))
+            return amount;
+
+        throw new BillerServiceUnavailableException("AquaCo"); // Fallback if XML is malformed
+    }
+
+    public async Task<BillerPaymentResult> PayAsync(Guid paymentId, string customerReference, decimal amount, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(customerReference))
+            throw new BillerValidationException("Customer reference cannot be empty.");
+        
+        if (amount <= 0)
+            throw new BillerValidationException("Amount must be greater than zero.");
+
+        var client = _httpClientFactory.CreateClient();
+        
+        // Build SOAP XML Payload
+        var xmlPayload = $"<PaymentRequest><MeterNumber>{customerReference}</MeterNumber><Amount>{amount}</Amount><Reference>{paymentId}</Reference></PaymentRequest>";
+        var content = new StringContent(xmlPayload, Encoding.UTF8, "text/xml");
+
+        var response = await client.PostAsync("/api/pay", content, ct);
+
+        // Return Failed Result for HTTP errors (so the Orchestrator can Refund)
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            return new BillerPaymentResult(BillerPaymentOutcome.Failed, FailureReason: "HTTP 404");
+
+        if (!response.IsSuccessStatusCode)
+            return new BillerPaymentResult(BillerPaymentOutcome.Failed, FailureReason: "HTTP 500");
+
+        var xmlResponse = await response.Content.ReadAsStringAsync(ct);
+        var doc = XDocument.Parse(xmlResponse);
+        
+        var status = doc.Root?.Element("Status")?.Value;
+
+        if (status == "Success")
+        {
+            var extRef = doc.Root?.Element("ExternalReference")?.Value;
+            return new BillerPaymentResult(BillerPaymentOutcome.Completed, extRef);
+        }
+        else
+        {
+            // Hard Case #3: AquaCo rejects the payment (e.g., overpayment)
+            var errorCode = doc.Root?.Element("ErrorCode")?.Value;
+            var message = doc.Root?.Element("Message")?.Value ?? errorCode ?? "Biller rejected payment.";
+            return new BillerPaymentResult(BillerPaymentOutcome.Failed, FailureReason: message);
+        }
+    }
 }
