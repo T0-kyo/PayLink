@@ -1,3 +1,7 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using PayLink.BillerIntegration.Domain.Exceptions;
 using PayLink.Contracts.Billers;
 
 
@@ -7,7 +11,6 @@ public class ElectroCoAdapter : IBillerAdapter
 {
     private readonly IHttpClientFactory _httpClientFactory;
 
-    
     public ElectroCoAdapter(IHttpClientFactory httpClientFactory)
     {
         _httpClientFactory = httpClientFactory;
@@ -15,9 +18,74 @@ public class ElectroCoAdapter : IBillerAdapter
 
     public string BillerCode => "ELECTRO";
 
-    public Task<decimal> InquireAsync(string customerReference, CancellationToken ct = default) => Task.FromResult(0m);
+    public async Task<decimal> InquireAsync(string customerReference, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(customerReference))
+            throw new BillerValidationException("Customer reference cannot be empty.");
 
-    public Task<BillerPaymentResult> PayAsync(Guid paymentId, string customerReference, decimal amount, CancellationToken ct = default) => Task.FromResult<BillerPaymentResult>(null!);
+        var client = _httpClientFactory.CreateClient();
+        var response = await client.GetAsync($"/api/inquiry/{customerReference}", ct);
 
-    public Task<string> GetSettlementFileAsync(DateTime date, CancellationToken ct = default) => Task.FromResult(string.Empty);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            throw new BillerInquiryFailedException($"Meter number '{customerReference}' was not found at ElectroCo.");
+
+        if (!response.IsSuccessStatusCode)
+            throw new BillerServiceUnavailableException("ElectroCo");
+
+        var json = await response.Content.ReadAsStringAsync(ct);
+        using var doc = JsonDocument.Parse(json);
+        
+        return doc.RootElement.GetProperty("billAmount").GetDecimal();
+    }
+
+    public async Task<BillerPaymentResult> PayAsync(Guid paymentId, string customerReference, decimal amount, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(customerReference))
+            throw new BillerValidationException("Customer reference cannot be empty.");
+        
+        if (amount <= 0)
+            throw new BillerValidationException("Amount must be greater than zero.");
+
+        var client = _httpClientFactory.CreateClient();
+        var payload = new { MeterNumber = customerReference, Amount = amount, Reference = paymentId.ToString() };
+
+        try
+        {
+            var response = await client.PostAsJsonAsync($"/api/pay", payload, ct);
+
+            if (response.IsSuccessStatusCode)
+            {
+                var json = await response.Content.ReadAsStringAsync(ct);
+                using var doc = JsonDocument.Parse(json);
+                
+                var transactionId = doc.RootElement.GetProperty("transactionId").GetString();
+                return new BillerPaymentResult(BillerPaymentOutcome.Completed, transactionId);
+            }
+            
+            return new BillerPaymentResult(BillerPaymentOutcome.Failed, FailureReason: $"HTTP {(int)response.StatusCode}");
+        }
+        catch (TaskCanceledException)
+        {
+            return new BillerPaymentResult(BillerPaymentOutcome.Unknown, FailureReason: "Request timed out.");
+        }
+        catch (Exception ex)
+        {
+            return new BillerPaymentResult(BillerPaymentOutcome.Failed, FailureReason: ex.Message);
+        }
+    }
+
+    public async Task<string> GetSettlementFileAsync(DateTime date, CancellationToken ct = default)
+    {
+        var client = _httpClientFactory.CreateClient();
+        var dateString = date.ToString("yyyy-MM-dd");
+        var response = await client.GetAsync($"/api/settlement/{dateString}", ct);
+
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            throw new BillerSettlementFailedException($"Settlement file for {dateString} was not found at ElectroCo.");
+
+        if (!response.IsSuccessStatusCode)
+            throw new BillerServiceUnavailableException("ElectroCo");
+
+        return await response.Content.ReadAsStringAsync(ct);
+    }
 }
