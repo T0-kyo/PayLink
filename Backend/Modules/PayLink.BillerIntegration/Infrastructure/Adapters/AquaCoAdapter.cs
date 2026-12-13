@@ -7,7 +7,7 @@ using PayLink.Contracts.Billers;
 
 namespace PayLink.BillerIntegration.Infrastructure.Adapters;
 
-public class AquaCoAdapter : IBillerAdapter
+public class AquaCoAdapter : IBillerAdapter, IInquiryAdapter
 {
     private readonly IHttpClientFactory _httpClientFactory;
 

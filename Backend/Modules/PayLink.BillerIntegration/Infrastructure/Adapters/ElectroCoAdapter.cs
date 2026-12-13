@@ -7,7 +7,7 @@ using PayLink.Contracts.Billers;
 
 namespace PayLink.BillerIntegration.Infrastructure.Adapters;
 
-public class ElectroCoAdapter : IBillerAdapter, ISettlementAdapter
+public class ElectroCoAdapter : IBillerAdapter, IInquiryAdapter, ISettlementAdapter
 {
     private readonly IHttpClientFactory _httpClientFactory;
 
