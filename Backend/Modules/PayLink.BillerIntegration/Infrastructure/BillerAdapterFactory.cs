@@ -1,7 +1,6 @@
 using PayLink.BillerIntegration.Domain.Exceptions;
 using PayLink.BillerIntegration.Infrastructure.Adapters;
 
-
 namespace PayLink.BillerIntegration.Infrastructure;
 
 public class BillerAdapterFactory
@@ -22,8 +21,12 @@ public class BillerAdapterFactory
 
     public IBillerAdapter GetPaymentAdapter(string billerCode)
     {
+        if (string.IsNullOrWhiteSpace(billerCode))
+            throw new BillerNotSupportedException(billerCode ?? "NULL");
+
+        var trimmedCode = billerCode.Trim();
         var adapter = _paymentAdapters.FirstOrDefault(a => 
-            a.BillerCode.Equals(billerCode.Trim(), StringComparison.OrdinalIgnoreCase));
+            a.BillerCode.Equals(trimmedCode, StringComparison.OrdinalIgnoreCase));
         
         if (adapter == null)
             throw new BillerNotSupportedException(billerCode);
@@ -33,8 +36,12 @@ public class BillerAdapterFactory
 
     public IInquiryAdapter GetInquiryAdapter(string billerCode)
     {
+        if (string.IsNullOrWhiteSpace(billerCode))
+            throw new BillerNotSupportedException(billerCode ?? "NULL");
+
+        var trimmedCode = billerCode.Trim();
         var adapter = _inquiryAdapters.FirstOrDefault(a => 
-            a.BillerCode.Equals(billerCode.Trim(), StringComparison.OrdinalIgnoreCase));
+            a.BillerCode.Equals(trimmedCode, StringComparison.OrdinalIgnoreCase));
         
         if (adapter == null)
             throw new BillerNotSupportedException($"{billerCode} does not support live inquiry.");
@@ -44,8 +51,12 @@ public class BillerAdapterFactory
 
     public ISettlementAdapter GetSettlementAdapter(string billerCode)
     {
+        if (string.IsNullOrWhiteSpace(billerCode))
+            throw new BillerNotSupportedException(billerCode ?? "NULL");
+
+        var trimmedCode = billerCode.Trim();
         var adapter = _settlementAdapters.FirstOrDefault(a => 
-            a.BillerCode.Equals(billerCode.Trim(), StringComparison.OrdinalIgnoreCase));
+            a.BillerCode.Equals(trimmedCode, StringComparison.OrdinalIgnoreCase));
         
         if (adapter == null)
             throw new BillerNotSupportedException($"{billerCode} does not support settlement files.");
