@@ -4,6 +4,14 @@ namespace PayLink.BillerIntegration.Infrastructure.Adapters;
 
 public class NetCoAdapter : IBillerAdapter
 {
+    private readonly IHttpClientFactory _httpClientFactory;
+
+    
+    public NetCoAdapter(IHttpClientFactory httpClientFactory)
+    {
+        _httpClientFactory = httpClientFactory;
+    }
+
     public string BillerCode => "NETCO";
 
     public Task<decimal> InquireAsync(string customerReference, CancellationToken ct = default) => Task.FromResult(0m);

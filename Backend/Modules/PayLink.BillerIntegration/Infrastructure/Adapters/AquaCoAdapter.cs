@@ -1,9 +1,18 @@
 using PayLink.Contracts.Billers;
 
+
 namespace PayLink.BillerIntegration.Infrastructure.Adapters;
 
 public class AquaCoAdapter : IBillerAdapter
 {
+    private readonly IHttpClientFactory _httpClientFactory;
+
+    
+    public AquaCoAdapter(IHttpClientFactory httpClientFactory)
+    {
+        _httpClientFactory = httpClientFactory;
+    }
+
     public string BillerCode => "AQUA";
 
     public Task<decimal> InquireAsync(string customerReference, CancellationToken ct = default) => Task.FromResult(0m);

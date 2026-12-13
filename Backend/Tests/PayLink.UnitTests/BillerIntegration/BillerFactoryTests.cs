@@ -1,6 +1,7 @@
+using Moq;
+using PayLink.BillerIntegration.Domain.Exceptions;
 using PayLink.BillerIntegration.Infrastructure;
 using PayLink.BillerIntegration.Infrastructure.Adapters;
-using PayLink.BillerIntegration.Domain.Exceptions;
 
 
 namespace PayLink.UnitTests.BillerIntegration;
@@ -11,114 +12,96 @@ public class BillerFactoryTests
     public void GetAdapter_WhenBillerIsElectroCo_ReturnsElectroCoAdapter()
     {
         // Arrange
-        var adapters = new List<IBillerAdapter>
-        {
-            new ElectroCoAdapter(),
-            new AquaCoAdapter(),
-            new TopUpNetAdapter(),
-            new NetCoAdapter()
-        };
-
-        var factory = new BillerAdapterFactory(adapters);
+        var mockElectro = new Mock<IBillerAdapter>();
+        mockElectro.Setup(x => x.BillerCode).Returns("ELECTRO");
         
+        var factory = new BillerAdapterFactory(new List<IBillerAdapter> { mockElectro.Object });
+
 
         // Act
         var result = factory.GetAdapter("ELECTRO");
-        
+
 
         // Assert
-        Assert.IsType<ElectroCoAdapter>(result);
+        Assert.Equal(mockElectro.Object, result);
     }
 
     [Fact]
     public void GetAdapter_WhenBillerCodeIsLowercase_ReturnsElectroCoAdapter()
     {
         // Arrange
-        var adapters = new List<IBillerAdapter>
-        {
-            new ElectroCoAdapter(),
-            new AquaCoAdapter(),
-            new TopUpNetAdapter(),
-            new NetCoAdapter()
-        };
+        var mockElectro = new Mock<IBillerAdapter>();
+        mockElectro.Setup(x => x.BillerCode).Returns("ELECTRO");
         
-        var factory = new BillerAdapterFactory(adapters);
-
-
+        var factory = new BillerAdapterFactory(new List<IBillerAdapter> { mockElectro.Object });
+        
+        
         // Act
         var result = factory.GetAdapter("electro");
 
 
         // Assert
-        Assert.IsType<ElectroCoAdapter>(result);
+        Assert.Equal(mockElectro.Object, result);
     }
 
     [Fact]
     public void GetAdapter_WhenBillerCodeHasWhitespace_ReturnsAquaCoAdapter()
     {
         // Arrange
-        var adapters = new List<IBillerAdapter>
-        {
-            new ElectroCoAdapter(),
-            new AquaCoAdapter(),
-            new TopUpNetAdapter(),
-            new NetCoAdapter()
-        };
+        var mockAqua = new Mock<IBillerAdapter>();
+        mockAqua.Setup(x => x.BillerCode).Returns("AQUA");
         
-        var factory = new BillerAdapterFactory(adapters);
-
-
+        var factory = new BillerAdapterFactory(new List<IBillerAdapter> { mockAqua.Object });
+        
+        
         // Act
         var result = factory.GetAdapter("  AQUA  ");
 
-
+        
         // Assert
-        Assert.IsType<AquaCoAdapter>(result);
+        Assert.Equal(mockAqua.Object, result);
     }
 
     [Fact]
     public void GetAdapter_WhenBillerCodeIsUnknown_ThrowsBillerNotSupportedException()
     {
         // Arrange
-        var adapters = new List<IBillerAdapter>
-        {
-            new ElectroCoAdapter(),
-            new AquaCoAdapter()
-        };
+        var mockElectro = new Mock<IBillerAdapter>();
+        mockElectro.Setup(x => x.BillerCode).Returns("ELECTRO");
         
-        var factory = new BillerAdapterFactory(adapters);
+        var factory = new BillerAdapterFactory(new List<IBillerAdapter> { mockElectro.Object });
 
 
         // Act & Assert
-        var exception = Assert.Throws<BillerNotSupportedException>(() => factory.GetAdapter("UNKNOWN"));
-
-
-        // Optional: We can also assert that the error message contains the bad biller code
-        Assert.Contains("UNKNOWN", exception.Message);
+        var exception = Assert.Throws<BillerNotSupportedException>(() => factory.GetAdapter("SharkCo"));
+        Assert.Contains("SharkCo", exception.Message);
     }
 
     [Fact]
     public void GetAdapter_WhenAdapterListIsEmpty_ThrowsBillerNotSupportedException()
     {
         // Arrange
-        var emptyAdapters = new List<IBillerAdapter>(); // Empty list
-        var factory = new BillerAdapterFactory(emptyAdapters);
+        var factory = new BillerAdapterFactory(new List<IBillerAdapter>());
 
 
         // Act & Assert
         Assert.Throws<BillerNotSupportedException>(() => factory.GetAdapter("ELECTRO"));
     }
 
-    [Fact]
-    public void GetAdapter_WhenBillerCodeIsNullOrEmpty_ThrowsBillerNotSupportedException()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void GetAdapter_WhenBillerCodeIsInvalid_ThrowsBillerNotSupportedException(string? invalidCode)
     {
         // Arrange
-        var adapters = new List<IBillerAdapter> { new ElectroCoAdapter() };
-        var factory = new BillerAdapterFactory(adapters);
+        var mockElectro = new Mock<IBillerAdapter>();
+        mockElectro.Setup(x => x.BillerCode).Returns("ELECTRO");
+        
+        var factory = new BillerAdapterFactory(new List<IBillerAdapter> { mockElectro.Object });
+
 
         // Act & Assert
-        Assert.Throws<BillerNotSupportedException>(() => factory.GetAdapter(null!));
-        Assert.Throws<BillerNotSupportedException>(() => factory.GetAdapter(""));
-        Assert.Throws<BillerNotSupportedException>(() => factory.GetAdapter("   "));
+        Assert.Throws<BillerNotSupportedException>(() => factory.GetAdapter(invalidCode!));
     }
 }
