@@ -207,7 +207,7 @@ public class PaymentOrchestratorTests
 
         public Task<BillerPaymentResult> CheckPaymentStatusAsync(Guid paymentId, string billerCode, CancellationToken ct = default) =>
             Task.FromResult(new BillerPaymentResult(outcome, FailureReason: reason));
-        
+
     }
 
     private class FakePublisher : IPublisher

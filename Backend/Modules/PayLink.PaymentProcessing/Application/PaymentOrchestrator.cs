@@ -17,7 +17,7 @@ public class PaymentOrchestrator(
     IBillerGateway biller,
     IPublisher mediator)
 {
-    public async Task<Payment> ProcessAsync(ProcessPaymentCommand command,FraudCheckContext fraudContext, CancellationToken ct = default)
+    public async Task<Payment> ProcessAsync(ProcessPaymentCommand command, FraudCheckContext fraudContext, CancellationToken ct = default)
     {
         var payment = new Payment(command.AccountId, command.BillerCode, command.Amount);
 

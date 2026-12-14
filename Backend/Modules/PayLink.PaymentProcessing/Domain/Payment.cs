@@ -71,7 +71,8 @@ public class Payment : BaseEntity
         NextRetryAt = null;
     }
 
-    public void MarkUnknown(){
+    public void MarkUnknown()
+    {
         TransitionTo(CurrentState.MarkUnknown());
         RetryCount = 0;
         NextRetryAt = DateTime.UtcNow.AddMinutes(1);
