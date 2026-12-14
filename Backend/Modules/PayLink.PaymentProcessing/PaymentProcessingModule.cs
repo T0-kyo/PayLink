@@ -8,7 +8,8 @@ using PayLink.PaymentProcessing.Configurations;
 using PayLink.PaymentProcessing.Domain.Fraud;
 using PayLink.PaymentProcessing.Infrastructure.Adapters;
 using PayLink.PaymentProcessing.Infrastructure.Persistence;
-using PayLink.PaymentProcessing.Infrastructure.BackgroundServices;
+using PayLink.Contracts.Payments;
+
 
 namespace PayLink.PaymentProcessing;
 
@@ -43,11 +44,10 @@ public static class PaymentProcessingModule
         services.AddScoped<IPaymentRepository, EfPaymentRepository>();
         services.AddScoped<IWalletService, StubWallet>();
         services.AddScoped<IFeeCalculator, StubFeeCalculator>();
-        services.AddScoped<IBillerGateway, StubBillerGateway>();
+        services.AddScoped<IPaymentCallbackService, PaymentCallbackService>();
 
         // 5. Orchestrator
         services.AddScoped<PaymentOrchestrator>();
-        services.AddHostedService<UnknownPaymentRetryService>();
         return services;
     }
 }

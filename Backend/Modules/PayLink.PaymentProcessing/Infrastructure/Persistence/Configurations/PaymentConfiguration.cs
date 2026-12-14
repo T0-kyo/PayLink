@@ -31,6 +31,8 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
             .HasColumnType("decimal(14,2)")
             .IsRequired();
 
+        builder.Property(x => x.BillerReference).HasMaxLength(200);
+
         // Store enum as readable string ("Completed", "Unknown", etc.)
         builder.Property(x => x.Status)
             .HasConversion<string>()
@@ -43,5 +45,6 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.HasIndex(x => new { x.AccountId, x.CreatedAt });
         builder.HasIndex(x => x.Status);
         builder.HasIndex(x => new { x.Status, x.NextRetryAt });
+        builder.HasIndex(x => x.BillerReference);
     }
 }
