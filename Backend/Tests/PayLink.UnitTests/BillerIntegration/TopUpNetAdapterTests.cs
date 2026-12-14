@@ -5,6 +5,8 @@ using PayLink.BillerIntegration.Infrastructure.Adapters;
 using PayLink.Contracts.Billers;
 using PayLink.Shared.ValueObjects;
 using RichardSzalay.MockHttp;
+using Microsoft.Extensions.Options;
+using PayLink.BillerIntegration.Configuration;
 
 
 namespace PayLink.UnitTests.BillerIntegration;
@@ -106,9 +108,9 @@ public class TopUpNetAdapterTests
     }
 
     [Theory]
-    [InlineData(null, 50.00)]    
-    [InlineData("", 50.00)]      
-    [InlineData("01012345678", 0)]  
+    [InlineData(null, 50.00)]
+    [InlineData("", 50.00)]
+    [InlineData("01012345678", 0)]
     public async Task PayAsync_WhenInputsAreInvalid_ThrowsBillerValidationException(string? invalidRef, decimal invalidAmount)
     {
         // Arrange
@@ -130,6 +132,6 @@ public class TopUpNetAdapterTests
         var mockHttpClientFactory = new Mock<IHttpClientFactory>();
         mockHttpClientFactory.Setup(x => x.CreateClient(It.IsAny<string>())).Returns(client);
 
-        return new TopUpNetAdapter(mockHttpClientFactory.Object);
+        return new TopUpNetAdapter(mockHttpClientFactory.Object, Options.Create(new BillerSettings { CallbackUrl = "http://test-callback" }));
     }
 }

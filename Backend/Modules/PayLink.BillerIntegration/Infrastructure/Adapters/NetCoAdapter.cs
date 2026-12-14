@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using PayLink.BillerIntegration.Configuration;
 using PayLink.BillerIntegration.Domain.Exceptions;
 using PayLink.Contracts.Billers;
 using PayLink.Shared.ValueObjects;
@@ -22,15 +23,15 @@ public class NetCoAdapter : IBillerAdapter, ISettlementAdapter
     {
         if (string.IsNullOrWhiteSpace(customerReference))
             throw new BillerValidationException("Customer reference cannot be empty.");
-        
+
         if (amount is null || amount.Amount <= 0)
             throw new BillerValidationException("Amount must be greater than zero.");
 
-        var client = _httpClientFactory.CreateClient();
+        var client = _httpClientFactory.CreateClient(BillerClientNames.NetCo);
 
         var csvContent = "Reference,AccountNumber,Amount\n" +
                          $"{paymentId},{customerReference},{amount.Amount}";
-        
+
         var content = new StringContent(csvContent, Encoding.UTF8, "text/csv");
 
         try
@@ -41,7 +42,7 @@ public class NetCoAdapter : IBillerAdapter, ISettlementAdapter
             {
                 return new BillerPaymentResult(BillerPaymentOutcome.Completed);
             }
-            
+
             return new BillerPaymentResult(BillerPaymentOutcome.Failed, FailureReason: $"HTTP {(int)response.StatusCode}");
         }
         catch (TaskCanceledException)
@@ -56,9 +57,9 @@ public class NetCoAdapter : IBillerAdapter, ISettlementAdapter
 
     public async Task<string> GetSettlementFileAsync(DateTime date, CancellationToken ct = default)
     {
-        var client = _httpClientFactory.CreateClient();
+        var client = _httpClientFactory.CreateClient(BillerClientNames.NetCo);
         var dateString = date.ToString("yyyy-MM-dd");
-        
+
         var response = await client.GetAsync($"/api/batch/result/{dateString}", ct);
 
         if (response.StatusCode == HttpStatusCode.NotFound)

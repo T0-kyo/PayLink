@@ -30,6 +30,12 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-paylink_db};Username=${POSTGRES_USER:-paylink};Password=${POSTGRES_PASSWORD:-paylink_dev_secret}"
+      Billers__ElectroCoBaseUrl: "http://mock-electroco:8080"
+      Billers__AquaCoBaseUrl: "http://mock-aquaco:8080"
+      Billers__TopUpNetBaseUrl: "http://mock-topupnet:8080"
+      Billers__NetCoBaseUrl: "http://mock-netco:8080"
+      Billers__TimeoutSeconds: "10"
+      Billers__CallbackUrl: "http://paylink-core:8080/api/billers/callback"
     networks:
       - paylink-net
     depends_on:

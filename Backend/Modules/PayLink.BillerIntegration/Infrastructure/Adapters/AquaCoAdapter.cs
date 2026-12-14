@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Xml.Linq;
+using PayLink.BillerIntegration.Configuration;
 using PayLink.BillerIntegration.Domain.Exceptions;
 using PayLink.Contracts.Billers;
 using PayLink.Shared.ValueObjects;
@@ -24,8 +25,8 @@ public class AquaCoAdapter : IBillerAdapter, IInquiryAdapter
         if (string.IsNullOrWhiteSpace(customerReference))
             throw new BillerValidationException("Customer reference cannot be empty.");
 
-        var client = _httpClientFactory.CreateClient();
-        
+        var client = _httpClientFactory.CreateClient(BillerClientNames.AquaCo);
+
         // Build SOAP XML Payload
         var xmlPayload = $"<InquiryRequest><MeterNumber>{customerReference}</MeterNumber></InquiryRequest>";
         var content = new StringContent(xmlPayload, Encoding.UTF8, "text/xml");
@@ -39,7 +40,7 @@ public class AquaCoAdapter : IBillerAdapter, IInquiryAdapter
             throw new BillerServiceUnavailableException("AquaCo");
 
         var xmlResponse = await response.Content.ReadAsStringAsync(ct);
-        
+
         // Parse the XML response
         var doc = XDocument.Parse(xmlResponse);
         var amountStr = doc.Root?.Element("BillAmount")?.Value;
@@ -54,12 +55,12 @@ public class AquaCoAdapter : IBillerAdapter, IInquiryAdapter
     {
         if (string.IsNullOrWhiteSpace(customerReference))
             throw new BillerValidationException("Customer reference cannot be empty.");
-        
+
         if (amount is null || amount.Amount <= 0)
             throw new BillerValidationException("Amount must be greater than zero.");
 
-        var client = _httpClientFactory.CreateClient();
-        
+        var client = _httpClientFactory.CreateClient(BillerClientNames.AquaCo);
+
         // Build SOAP XML Payload
         var xmlPayload = $"<PaymentRequest><MeterNumber>{customerReference}</MeterNumber><Amount>{amount.Amount}</Amount><Reference>{paymentId}</Reference></PaymentRequest>";
         var content = new StringContent(xmlPayload, Encoding.UTF8, "text/xml");
@@ -75,7 +76,7 @@ public class AquaCoAdapter : IBillerAdapter, IInquiryAdapter
 
         var xmlResponse = await response.Content.ReadAsStringAsync(ct);
         var doc = XDocument.Parse(xmlResponse);
-        
+
         var status = doc.Root?.Element("Status")?.Value;
 
         if (status == "Success")

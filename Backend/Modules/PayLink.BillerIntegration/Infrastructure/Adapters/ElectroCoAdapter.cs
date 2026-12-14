@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using PayLink.BillerIntegration.Configuration;
 using PayLink.BillerIntegration.Domain.Exceptions;
 using PayLink.Contracts.Billers;
 using PayLink.Shared.ValueObjects;
@@ -24,7 +25,7 @@ public class ElectroCoAdapter : IBillerAdapter, IInquiryAdapter, ISettlementAdap
         if (string.IsNullOrWhiteSpace(customerReference))
             throw new BillerValidationException("Customer reference cannot be empty.");
 
-        var client = _httpClientFactory.CreateClient();
+        var client = _httpClientFactory.CreateClient(BillerClientNames.ElectroCo);
         var response = await client.GetAsync($"/api/inquiry/{customerReference}", ct);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
@@ -35,7 +36,7 @@ public class ElectroCoAdapter : IBillerAdapter, IInquiryAdapter, ISettlementAdap
 
         var json = await response.Content.ReadAsStringAsync(ct);
         using var doc = JsonDocument.Parse(json);
-        
+
         return new Money(doc.RootElement.GetProperty("billAmount").GetDecimal());
     }
 
@@ -43,11 +44,11 @@ public class ElectroCoAdapter : IBillerAdapter, IInquiryAdapter, ISettlementAdap
     {
         if (string.IsNullOrWhiteSpace(customerReference))
             throw new BillerValidationException("Customer reference cannot be empty.");
-        
+
         if (amount is null || amount.Amount <= 0)
             throw new BillerValidationException("Amount must be greater than zero.");
 
-        var client = _httpClientFactory.CreateClient();
+        var client = _httpClientFactory.CreateClient(BillerClientNames.ElectroCo);
         var payload = new { MeterNumber = customerReference, Amount = amount.Amount, Reference = paymentId.ToString() };
 
         try
@@ -58,11 +59,11 @@ public class ElectroCoAdapter : IBillerAdapter, IInquiryAdapter, ISettlementAdap
             {
                 var json = await response.Content.ReadAsStringAsync(ct);
                 using var doc = JsonDocument.Parse(json);
-                
+
                 var transactionId = doc.RootElement.GetProperty("transactionId").GetString();
                 return new BillerPaymentResult(BillerPaymentOutcome.Completed, transactionId);
             }
-            
+
             return new BillerPaymentResult(BillerPaymentOutcome.Failed, FailureReason: $"HTTP {(int)response.StatusCode}");
         }
         catch (TaskCanceledException)
@@ -77,7 +78,7 @@ public class ElectroCoAdapter : IBillerAdapter, IInquiryAdapter, ISettlementAdap
 
     public async Task<string> GetSettlementFileAsync(DateTime date, CancellationToken ct = default)
     {
-        var client = _httpClientFactory.CreateClient();
+        var client = _httpClientFactory.CreateClient(BillerClientNames.ElectroCo);
         var dateString = date.ToString("yyyy-MM-dd");
         var response = await client.GetAsync($"/api/settlement/{dateString}", ct);
 

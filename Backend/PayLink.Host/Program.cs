@@ -9,6 +9,9 @@ using PayLink.Contracts.Data;
 using PayLink.PaymentProcessing;
 using PayLink.PaymentProcessing.Endpoints;
 
+using PayLink.BillerIntegration;
+using PayLink.BillerIntegration.Endpoints;
+
 
 DotNetEnv.Env.Load("../../.env");
 
@@ -41,21 +44,25 @@ builder.Services.AddDbContext<PayLinkDbContext>(options =>
 builder.Services.AddScoped<IApplicationDbContext>(provider =>
     provider.GetRequiredService<PayLinkDbContext>());
 
+
+
 builder.Services.AddMediatR(cfg =>
 {
     cfg.RegisterServicesFromAssembly(typeof(PaymentProcessingModule).Assembly);
+    cfg.RegisterServicesFromAssembly(typeof(BillerIntegrationModule).Assembly);
 
     cfg.AddOpenBehavior(typeof(IdempotencyBehavior<,>));
 });
+
+
 
 builder.Services.AddHostedService<OutboxBackgroundService>();
 builder.Services.AddHostedService<DatabaseCleanupService>();
 
 
 
-
-
 builder.Services.AddPaymentProcessing();
+builder.Services.AddBillerIntegration(builder.Configuration);
 
 
 
@@ -74,7 +81,10 @@ if (app.Environment.IsDevelopment())
 
 app.MapHealthChecks("/health");
 app.MapGet("/", () => Results.Ok(new { service = "paylink-core", status = "running" }));
+
+
 app.MapPaymentProcessingEndpoints();
+app.MapBillerIntegrationEndpoints();
 
 
 

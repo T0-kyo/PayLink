@@ -166,9 +166,9 @@ public class ElectroCoAdapterTests
     }
 
     [Theory]
-    [InlineData(null, 350.00)]    
-    [InlineData("", 350.00)]      
-    [InlineData("METER-123", 0)]  
+    [InlineData(null, 350.00)]
+    [InlineData("", 350.00)]
+    [InlineData("METER-123", 0)]
     public async Task PayAsync_WhenInputsAreInvalid_ThrowsBillerValidationException(string? invalidRef, decimal invalidAmount)
     {
         // Arrange

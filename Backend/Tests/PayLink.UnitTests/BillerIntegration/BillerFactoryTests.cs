@@ -20,8 +20,8 @@ public class BillerFactoryTests
         mockElectro.Setup(x => x.BillerCode).Returns("ELECTRO");
 
         var factory = new BillerAdapterFactory(
-            new List<IBillerAdapter> { mockElectro.Object }, 
-            new List<IInquiryAdapter>(), 
+            new List<IBillerAdapter> { mockElectro.Object },
+            new List<IInquiryAdapter>(),
             new List<ISettlementAdapter>());
 
         // Act
@@ -42,8 +42,8 @@ public class BillerFactoryTests
         mockElectro.Setup(x => x.BillerCode).Returns("ELECTRO");
 
         var factory = new BillerAdapterFactory(
-            new List<IBillerAdapter> { mockElectro.Object }, 
-            new List<IInquiryAdapter>(), 
+            new List<IBillerAdapter> { mockElectro.Object },
+            new List<IInquiryAdapter>(),
             new List<ISettlementAdapter>());
 
         // Act
@@ -61,8 +61,8 @@ public class BillerFactoryTests
         mockElectro.Setup(x => x.BillerCode).Returns("ELECTRO");
 
         var factory = new BillerAdapterFactory(
-            new List<IBillerAdapter> { mockElectro.Object }, 
-            new List<IInquiryAdapter>(), 
+            new List<IBillerAdapter> { mockElectro.Object },
+            new List<IInquiryAdapter>(),
             new List<ISettlementAdapter>());
 
         // Act
@@ -77,8 +77,8 @@ public class BillerFactoryTests
     {
         // Arrange
         var factory = new BillerAdapterFactory(
-            new List<IBillerAdapter>(), 
-            new List<IInquiryAdapter>(), 
+            new List<IBillerAdapter>(),
+            new List<IInquiryAdapter>(),
             new List<ISettlementAdapter>());
 
         // Act & Assert
@@ -93,8 +93,8 @@ public class BillerFactoryTests
     {
         // Arrange
         var factory = new BillerAdapterFactory(
-            new List<IBillerAdapter>(), 
-            new List<IInquiryAdapter>(), 
+            new List<IBillerAdapter>(),
+            new List<IInquiryAdapter>(),
             new List<ISettlementAdapter>());
 
         // Act & Assert
@@ -113,8 +113,8 @@ public class BillerFactoryTests
         mockAqua.Setup(x => x.BillerCode).Returns("AQUA");
 
         var factory = new BillerAdapterFactory(
-            new List<IBillerAdapter>(), 
-            new List<IInquiryAdapter> { mockAqua.Object }, 
+            new List<IBillerAdapter>(),
+            new List<IInquiryAdapter> { mockAqua.Object },
             new List<ISettlementAdapter>());
 
         // Act
@@ -135,8 +135,8 @@ public class BillerFactoryTests
         mockAqua.Setup(x => x.BillerCode).Returns("AQUA");
 
         var factory = new BillerAdapterFactory(
-            new List<IBillerAdapter>(), 
-            new List<IInquiryAdapter> { mockAqua.Object }, 
+            new List<IBillerAdapter>(),
+            new List<IInquiryAdapter> { mockAqua.Object },
             new List<ISettlementAdapter>());
 
         // Act
@@ -154,8 +154,8 @@ public class BillerFactoryTests
         mockAqua.Setup(x => x.BillerCode).Returns("AQUA");
 
         var factory = new BillerAdapterFactory(
-            new List<IBillerAdapter>(), 
-            new List<IInquiryAdapter> { mockAqua.Object }, 
+            new List<IBillerAdapter>(),
+            new List<IInquiryAdapter> { mockAqua.Object },
             new List<ISettlementAdapter>());
 
         // Act
@@ -171,8 +171,8 @@ public class BillerFactoryTests
         // Arrange
         // Empty inquiry list simulates a biller like TopUpNet
         var factory = new BillerAdapterFactory(
-            new List<IBillerAdapter>(), 
-            new List<IInquiryAdapter>(), 
+            new List<IBillerAdapter>(),
+            new List<IInquiryAdapter>(),
             new List<ISettlementAdapter>());
 
         // Act & Assert
@@ -187,8 +187,8 @@ public class BillerFactoryTests
     {
         // Arrange
         var factory = new BillerAdapterFactory(
-            new List<IBillerAdapter>(), 
-            new List<IInquiryAdapter>(), 
+            new List<IBillerAdapter>(),
+            new List<IInquiryAdapter>(),
             new List<ISettlementAdapter>());
 
         // Act & Assert
@@ -207,8 +207,8 @@ public class BillerFactoryTests
         mockElectro.Setup(x => x.BillerCode).Returns("ELECTRO");
 
         var factory = new BillerAdapterFactory(
-            new List<IBillerAdapter>(), 
-            new List<IInquiryAdapter>(), 
+            new List<IBillerAdapter>(),
+            new List<IInquiryAdapter>(),
             new List<ISettlementAdapter> { mockElectro.Object });
 
         // Act
@@ -229,8 +229,8 @@ public class BillerFactoryTests
         mockElectro.Setup(x => x.BillerCode).Returns("ELECTRO");
 
         var factory = new BillerAdapterFactory(
-            new List<IBillerAdapter>(), 
-            new List<IInquiryAdapter>(), 
+            new List<IBillerAdapter>(),
+            new List<IInquiryAdapter>(),
             new List<ISettlementAdapter> { mockElectro.Object });
 
         // Act
@@ -248,8 +248,8 @@ public class BillerFactoryTests
         mockElectro.Setup(x => x.BillerCode).Returns("ELECTRO");
 
         var factory = new BillerAdapterFactory(
-            new List<IBillerAdapter>(), 
-            new List<IInquiryAdapter>(), 
+            new List<IBillerAdapter>(),
+            new List<IInquiryAdapter>(),
             new List<ISettlementAdapter> { mockElectro.Object });
 
         // Act
@@ -265,8 +265,8 @@ public class BillerFactoryTests
         // Arrange
         // Empty settlement list simulates a biller like AquaCo
         var factory = new BillerAdapterFactory(
-            new List<IBillerAdapter>(), 
-            new List<IInquiryAdapter>(), 
+            new List<IBillerAdapter>(),
+            new List<IInquiryAdapter>(),
             new List<ISettlementAdapter>());
 
         // Act & Assert
@@ -281,8 +281,8 @@ public class BillerFactoryTests
     {
         // Arrange
         var factory = new BillerAdapterFactory(
-            new List<IBillerAdapter>(), 
-            new List<IInquiryAdapter>(), 
+            new List<IBillerAdapter>(),
+            new List<IInquiryAdapter>(),
             new List<ISettlementAdapter>());
 
         // Act & Assert

@@ -161,9 +161,9 @@ public class AquaCoAdapterTests
     }
 
     [Theory]
-    [InlineData(null, 150.00)]    
-    [InlineData("", 150.00)]      
-    [InlineData("METER-123", 0)]  
+    [InlineData(null, 150.00)]
+    [InlineData("", 150.00)]
+    [InlineData("METER-123", 0)]
     public async Task PayAsync_WhenInputsAreInvalid_ThrowsBillerValidationException(string? invalidRef, decimal invalidAmount)
     {
         // Arrange

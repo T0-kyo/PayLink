@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
+using PayLink.BillerIntegration.Configuration;
 using PayLink.BillerIntegration.Domain.Exceptions;
 using PayLink.Contracts.Billers;
 using PayLink.Shared.ValueObjects;
+using Microsoft.Extensions.Options;
 
 
 namespace PayLink.BillerIntegration.Infrastructure.Adapters;
@@ -10,12 +12,12 @@ namespace PayLink.BillerIntegration.Infrastructure.Adapters;
 public class TopUpNetAdapter : IBillerAdapter
 {
     private readonly IHttpClientFactory _httpClientFactory;
-    // We will move this to Options in the DI setup later
-    private const string CallbackUrl = "http://paylink-core:8080/api/billers/callback"; 
+    private readonly IOptions<BillerSettings> _options;
 
-    public TopUpNetAdapter(IHttpClientFactory httpClientFactory)
+    public TopUpNetAdapter(IHttpClientFactory httpClientFactory, IOptions<BillerSettings> options)
     {
         _httpClientFactory = httpClientFactory;
+        _options = options;
     }
 
     public string BillerCode => "TOPUP";
@@ -24,18 +26,18 @@ public class TopUpNetAdapter : IBillerAdapter
     {
         if (string.IsNullOrWhiteSpace(customerReference))
             throw new BillerValidationException("Phone number cannot be empty.");
-        
+
         if (amount is null || amount.Amount <= 0)
             throw new BillerValidationException("Amount must be greater than zero.");
 
-        var client = _httpClientFactory.CreateClient();
-        
-        var payload = new 
-        { 
-            PhoneNumber = customerReference, 
-            Amount = amount.Amount, 
+        var client = _httpClientFactory.CreateClient(BillerClientNames.TopUpNet);
+
+        var payload = new
+        {
+            PhoneNumber = customerReference,
+            Amount = amount.Amount,
             PaymentReference = paymentId.ToString(),
-            CallbackUrl = CallbackUrl
+            CallbackUrl = _options.Value.CallbackUrl
         };
 
         try
@@ -46,7 +48,7 @@ public class TopUpNetAdapter : IBillerAdapter
             {
                 return new BillerPaymentResult(BillerPaymentOutcome.Unknown, FailureReason: "Awaiting callback.");
             }
-            
+
             return new BillerPaymentResult(BillerPaymentOutcome.Failed, FailureReason: $"HTTP {(int)response.StatusCode}");
         }
         catch (TaskCanceledException)

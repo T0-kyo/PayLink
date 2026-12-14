@@ -25,9 +25,9 @@ public class BillerAdapterFactory
             throw new BillerNotSupportedException(billerCode ?? "NULL");
 
         var trimmedCode = billerCode.Trim();
-        var adapter = _paymentAdapters.FirstOrDefault(a => 
+        var adapter = _paymentAdapters.FirstOrDefault(a =>
             a.BillerCode.Equals(trimmedCode, StringComparison.OrdinalIgnoreCase));
-        
+
         if (adapter == null)
             throw new BillerNotSupportedException(billerCode);
 
@@ -40,9 +40,9 @@ public class BillerAdapterFactory
             throw new BillerNotSupportedException(billerCode ?? "NULL");
 
         var trimmedCode = billerCode.Trim();
-        var adapter = _inquiryAdapters.FirstOrDefault(a => 
+        var adapter = _inquiryAdapters.FirstOrDefault(a =>
             a.BillerCode.Equals(trimmedCode, StringComparison.OrdinalIgnoreCase));
-        
+
         if (adapter == null)
             throw new BillerNotSupportedException($"{billerCode} does not support live inquiry.");
 
@@ -55,9 +55,9 @@ public class BillerAdapterFactory
             throw new BillerNotSupportedException(billerCode ?? "NULL");
 
         var trimmedCode = billerCode.Trim();
-        var adapter = _settlementAdapters.FirstOrDefault(a => 
+        var adapter = _settlementAdapters.FirstOrDefault(a =>
             a.BillerCode.Equals(trimmedCode, StringComparison.OrdinalIgnoreCase));
-        
+
         if (adapter == null)
             throw new BillerNotSupportedException($"{billerCode} does not support settlement files.");
 

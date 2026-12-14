@@ -6,8 +6,8 @@ namespace PayLink.BillerIntegration.Domain.Exceptions;
 
 public class BillerInquiryFailedException : BaseException
 {
-    public BillerInquiryFailedException(string message) 
-        : base(message, HttpStatusCode.BadRequest) 
+    public BillerInquiryFailedException(string message)
+        : base(message, HttpStatusCode.BadRequest)
     {
     }
 }
