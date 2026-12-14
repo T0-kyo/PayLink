@@ -4,6 +4,7 @@ using PayLink.BillerIntegration.Domain.Exceptions;
 using PayLink.BillerIntegration.Infrastructure;
 using PayLink.BillerIntegration.Infrastructure.Adapters;
 using PayLink.Contracts.Billers;
+using PayLink.Shared.ValueObjects;
 
 
 namespace PayLink.UnitTests.BillerIntegration;
@@ -18,7 +19,7 @@ public class BillerGatewayTests
         mockInquiryAdapter.Setup(x => x.BillerCode).Returns("ELECTRO");
         mockInquiryAdapter
             .Setup(x => x.InquireAsync("METER-123", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(350.00m);
+            .ReturnsAsync(new Money(350.00m));
 
         var factory = new BillerAdapterFactory(
             new List<IBillerAdapter>(),
@@ -31,7 +32,7 @@ public class BillerGatewayTests
         var result = await gateway.InquireAsync("ELECTRO", "METER-123");
 
         // Assert
-        Assert.Equal(350.00m, result);
+        Assert.Equal(new Money(350.00m), result);
         mockInquiryAdapter.Verify(
             x => x.InquireAsync("METER-123", It.IsAny<CancellationToken>()),
             Times.Once);
@@ -63,7 +64,7 @@ public class BillerGatewayTests
         var mockPaymentAdapter = new Mock<IBillerAdapter>();
         mockPaymentAdapter.Setup(x => x.BillerCode).Returns("ELECTRO");
         mockPaymentAdapter
-            .Setup(x => x.PayAsync(paymentId, "METER-123", 350.00m, It.IsAny<CancellationToken>()))
+            .Setup(x => x.PayAsync(paymentId, "METER-123", new Money(350.00m), It.IsAny<CancellationToken>()))
             .ReturnsAsync(expectedResult);
 
         var factory = new BillerAdapterFactory(
@@ -74,13 +75,13 @@ public class BillerGatewayTests
         var gateway = new BillerGateway(factory);
 
         // Act
-        var result = await gateway.PayAsync(paymentId, "ELECTRO", "METER-123", 350.00m);
+        var result = await gateway.PayAsync(paymentId, "ELECTRO", "METER-123", new Money(350.00m));
 
         // Assert
         Assert.Equal(BillerPaymentOutcome.Completed, result.Outcome);
         Assert.Equal("EXT-12345", result.ExternalReference);
         mockPaymentAdapter.Verify(
-            x => x.PayAsync(paymentId, "METER-123", 350.00m, It.IsAny<CancellationToken>()),
+            x => x.PayAsync(paymentId, "METER-123", new Money(350.00m), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -97,7 +98,7 @@ public class BillerGatewayTests
 
         // Act & Assert
         await Assert.ThrowsAsync<BillerNotSupportedException>(
-            () => gateway.PayAsync(Guid.NewGuid(), "UNKNOWN", "METER-123", 350.00m));
+            () => gateway.PayAsync(Guid.NewGuid(), "UNKNOWN", "METER-123", new Money(350.00m)));
     }
 
     [Fact]

@@ -5,6 +5,7 @@ using PayLink.Contracts.Billers;
 using PayLink.Contracts.Payments;
 using PayLink.Contracts.Wallet;
 using PayLink.Contracts.Fees;
+using PayLink.Shared.ValueObjects;
 
 
 namespace PayLink.PaymentProcessing.Adapters;
@@ -43,10 +44,10 @@ public class StubFeeCalculator : IFeeCalculator
 
 public class StubBillerGateway : IBillerGateway
 {
-    public Task<decimal> InquireAsync(string billerCode, string customerReference, CancellationToken ct = default) =>
-        Task.FromResult(100.00m);
+    public Task<Money> InquireAsync(string billerCode, string customerReference, CancellationToken ct = default) =>
+        Task.FromResult(new Money(100.00m));
 
-    public Task<BillerPaymentResult> PayAsync(Guid paymentId, string billerCode, string customerReference, decimal amount, CancellationToken ct = default) =>
+    public Task<BillerPaymentResult> PayAsync(Guid paymentId, string billerCode, string customerReference, Money amount, CancellationToken ct = default) =>
         Task.FromResult(new BillerPaymentResult(BillerPaymentOutcome.Completed, ExternalReference: $"EXT-{paymentId:N}"));
 }
 

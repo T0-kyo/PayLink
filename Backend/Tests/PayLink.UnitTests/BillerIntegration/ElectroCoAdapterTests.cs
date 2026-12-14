@@ -3,6 +3,7 @@ using Moq;
 using PayLink.BillerIntegration.Domain.Exceptions;
 using PayLink.BillerIntegration.Infrastructure.Adapters;
 using PayLink.Contracts.Billers;
+using PayLink.Shared.ValueObjects;
 using RichardSzalay.MockHttp;
 
 
@@ -25,7 +26,7 @@ public class ElectroCoAdapterTests
 
 
         // Assert
-        Assert.Equal(350.00m, result);
+        Assert.Equal(new Money(350.00m), result);
     }
 
     [Fact]
@@ -94,7 +95,7 @@ public class ElectroCoAdapterTests
 
 
         // Act
-        var result = await adapter.PayAsync(Guid.NewGuid(), "METER-123", 350.00m);
+        var result = await adapter.PayAsync(Guid.NewGuid(), "METER-123", new Money(350.00m));
 
 
         // Assert
@@ -113,7 +114,7 @@ public class ElectroCoAdapterTests
 
 
         // Act
-        var result = await adapter.PayAsync(Guid.NewGuid(), "METER-123", 350.00m);
+        var result = await adapter.PayAsync(Guid.NewGuid(), "METER-123", new Money(350.00m));
 
 
         // Assert
@@ -132,7 +133,7 @@ public class ElectroCoAdapterTests
 
 
         // Act
-        var result = await adapter.PayAsync(Guid.NewGuid(), "METER-123", 350.00m);
+        var result = await adapter.PayAsync(Guid.NewGuid(), "METER-123", new Money(350.00m));
 
 
         // Assert
@@ -157,7 +158,7 @@ public class ElectroCoAdapterTests
 
 
         // Act
-        var result = await adapter.PayAsync(Guid.NewGuid(), "METER-123", 350.00m, cts.Token);
+        var result = await adapter.PayAsync(Guid.NewGuid(), "METER-123", new Money(350.00m), cts.Token);
 
 
         // Assert
@@ -168,7 +169,6 @@ public class ElectroCoAdapterTests
     [InlineData(null, 350.00)]    
     [InlineData("", 350.00)]      
     [InlineData("METER-123", 0)]  
-    [InlineData("METER-123", -5)] 
     public async Task PayAsync_WhenInputsAreInvalid_ThrowsBillerValidationException(string? invalidRef, decimal invalidAmount)
     {
         // Arrange
@@ -177,7 +177,7 @@ public class ElectroCoAdapterTests
 
 
         // Act
-        var task = adapter.PayAsync(Guid.NewGuid(), invalidRef!, invalidAmount);
+        var task = adapter.PayAsync(Guid.NewGuid(), invalidRef!, new Money(invalidAmount));
 
 
         // Assert

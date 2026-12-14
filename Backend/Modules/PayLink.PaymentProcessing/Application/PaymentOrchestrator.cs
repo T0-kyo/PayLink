@@ -5,6 +5,7 @@ using PayLink.Contracts.Payments;
 using PayLink.Contracts.Billers;
 using PayLink.Contracts.Wallet;
 using PayLink.Contracts.Fees;
+using PayLink.Shared.ValueObjects;
 
 
 namespace PayLink.PaymentProcessing.Application;
@@ -51,7 +52,7 @@ public class PaymentOrchestrator(
             payment.Id,
             command.BillerCode,
             command.CustomerReference,
-            command.Amount,
+            new Money(command.Amount),
             ct);
 
         switch (billerResult.Outcome)

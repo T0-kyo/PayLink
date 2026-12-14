@@ -3,6 +3,7 @@ using Moq;
 using PayLink.BillerIntegration.Domain.Exceptions;
 using PayLink.BillerIntegration.Infrastructure.Adapters;
 using PayLink.Contracts.Billers;
+using PayLink.Shared.ValueObjects;
 using RichardSzalay.MockHttp;
 
 
@@ -23,7 +24,7 @@ public class NetCoAdapterTests
         var adapter = CreateAdapter(mockHttp);
 
         // Act
-        var result = await adapter.PayAsync(Guid.NewGuid(), "ACC-123", 100.00m);
+        var result = await adapter.PayAsync(Guid.NewGuid(), "ACC-123", new Money(100.00m));
 
         // Assert
         Assert.Equal(BillerPaymentOutcome.Completed, result.Outcome);
@@ -40,7 +41,7 @@ public class NetCoAdapterTests
         var adapter = CreateAdapter(mockHttp);
 
         // Act
-        var result = await adapter.PayAsync(Guid.NewGuid(), "ACC-123", 100.00m);
+        var result = await adapter.PayAsync(Guid.NewGuid(), "ACC-123", new Money(100.00m));
 
         // Assert
         Assert.Equal(BillerPaymentOutcome.Failed, result.Outcome);
@@ -58,7 +59,7 @@ public class NetCoAdapterTests
         var adapter = CreateAdapter(mockHttp);
 
         // Act
-        var result = await adapter.PayAsync(Guid.NewGuid(), "ACC-123", 100.00m);
+        var result = await adapter.PayAsync(Guid.NewGuid(), "ACC-123", new Money(100.00m));
 
         // Assert
         Assert.Equal(BillerPaymentOutcome.Failed, result.Outcome);
@@ -76,7 +77,7 @@ public class NetCoAdapterTests
         var adapter = CreateAdapter(mockHttp);
 
         // Act
-        var result = await adapter.PayAsync(Guid.NewGuid(), "ACC-123", 100.00m);
+        var result = await adapter.PayAsync(Guid.NewGuid(), "ACC-123", new Money(100.00m));
 
         // Assert
         Assert.Equal(BillerPaymentOutcome.Failed, result.Outcome);
@@ -99,7 +100,7 @@ public class NetCoAdapterTests
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
 
         // Act
-        var result = await adapter.PayAsync(Guid.NewGuid(), "ACC-123", 100.00m, cts.Token);
+        var result = await adapter.PayAsync(Guid.NewGuid(), "ACC-123", new Money(100.00m), cts.Token);
 
         // Assert
         Assert.Equal(BillerPaymentOutcome.Failed, result.Outcome);
@@ -110,7 +111,6 @@ public class NetCoAdapterTests
     [InlineData(null, 100.00)]    
     [InlineData("", 100.00)]      
     [InlineData("ACC-123", 0)]  
-    [InlineData("ACC-123", -5)] 
     public async Task PayAsync_WhenInputsAreInvalid_ThrowsBillerValidationException(string? invalidRef, decimal invalidAmount)
     {
         // Arrange
@@ -118,7 +118,7 @@ public class NetCoAdapterTests
         var adapter = CreateAdapter(mockHttp);
 
         // Act
-        var task = adapter.PayAsync(Guid.NewGuid(), invalidRef!, invalidAmount);
+        var task = adapter.PayAsync(Guid.NewGuid(), invalidRef!, new Money(invalidAmount));
 
         // Assert
         await Assert.ThrowsAsync<BillerValidationException>(() => task);

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using PayLink.BillerIntegration.Domain.Exceptions;
 using PayLink.Contracts.Billers;
+using PayLink.Shared.ValueObjects;
 
 
 namespace PayLink.BillerIntegration.Infrastructure.Adapters;
@@ -19,12 +20,12 @@ public class TopUpNetAdapter : IBillerAdapter
 
     public string BillerCode => "TOPUP";
 
-    public async Task<BillerPaymentResult> PayAsync(Guid paymentId, string customerReference, decimal amount, CancellationToken ct = default)
+    public async Task<BillerPaymentResult> PayAsync(Guid paymentId, string customerReference, Money amount, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(customerReference))
             throw new BillerValidationException("Phone number cannot be empty.");
         
-        if (amount <= 0)
+        if (amount is null || amount.Amount <= 0)
             throw new BillerValidationException("Amount must be greater than zero.");
 
         var client = _httpClientFactory.CreateClient();
@@ -32,7 +33,7 @@ public class TopUpNetAdapter : IBillerAdapter
         var payload = new 
         { 
             PhoneNumber = customerReference, 
-            Amount = amount, 
+            Amount = amount.Amount, 
             PaymentReference = paymentId.ToString(),
             CallbackUrl = CallbackUrl
         };

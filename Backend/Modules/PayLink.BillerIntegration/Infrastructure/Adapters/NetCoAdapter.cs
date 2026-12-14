@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using PayLink.BillerIntegration.Domain.Exceptions;
 using PayLink.Contracts.Billers;
+using PayLink.Shared.ValueObjects;
 
 
 namespace PayLink.BillerIntegration.Infrastructure.Adapters;
@@ -17,18 +18,18 @@ public class NetCoAdapter : IBillerAdapter, ISettlementAdapter
 
     public string BillerCode => "NETCO";
 
-    public async Task<BillerPaymentResult> PayAsync(Guid paymentId, string customerReference, decimal amount, CancellationToken ct = default)
+    public async Task<BillerPaymentResult> PayAsync(Guid paymentId, string customerReference, Money amount, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(customerReference))
             throw new BillerValidationException("Customer reference cannot be empty.");
         
-        if (amount <= 0)
+        if (amount is null || amount.Amount <= 0)
             throw new BillerValidationException("Amount must be greater than zero.");
 
         var client = _httpClientFactory.CreateClient();
 
         var csvContent = "Reference,AccountNumber,Amount\n" +
-                         $"{paymentId},{customerReference},{amount}";
+                         $"{paymentId},{customerReference},{amount.Amount}";
         
         var content = new StringContent(csvContent, Encoding.UTF8, "text/csv");
 

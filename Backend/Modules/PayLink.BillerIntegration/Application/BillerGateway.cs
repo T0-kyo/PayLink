@@ -1,5 +1,6 @@
 using PayLink.BillerIntegration.Infrastructure;
 using PayLink.Contracts.Billers;
+using PayLink.Shared.ValueObjects;
 
 
 namespace PayLink.BillerIntegration.Application;
@@ -13,13 +14,13 @@ public class BillerGateway : IBillerGateway, ISettlementGateway
         _factory = factory;
     }
 
-    public async Task<decimal> InquireAsync(string billerCode, string customerReference, CancellationToken ct = default)
+    public async Task<Money> InquireAsync(string billerCode, string customerReference, CancellationToken ct = default)
     {
         var adapter = _factory.GetInquiryAdapter(billerCode);
         return await adapter.InquireAsync(customerReference, ct);
     }
 
-    public async Task<BillerPaymentResult> PayAsync(Guid paymentId, string billerCode, string customerReference, decimal amount, CancellationToken ct = default)
+    public async Task<BillerPaymentResult> PayAsync(Guid paymentId, string billerCode, string customerReference, Money amount, CancellationToken ct = default)
     {
         var adapter = _factory.GetPaymentAdapter(billerCode);
         return await adapter.PayAsync(paymentId, customerReference, amount, ct);

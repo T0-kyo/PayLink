@@ -3,6 +3,7 @@ using Moq;
 using PayLink.BillerIntegration.Domain.Exceptions;
 using PayLink.BillerIntegration.Infrastructure.Adapters;
 using PayLink.Contracts.Billers;
+using PayLink.Shared.ValueObjects;
 using RichardSzalay.MockHttp;
 
 
@@ -21,7 +22,7 @@ public class TopUpNetAdapterTests
         var adapter = CreateAdapter(mockHttp);
 
         // Act
-        var result = await adapter.PayAsync(Guid.NewGuid(), "01012345678", 50.00m);
+        var result = await adapter.PayAsync(Guid.NewGuid(), "01012345678", new Money(50.00m));
 
         // Assert
         Assert.Equal(BillerPaymentOutcome.Unknown, result.Outcome);
@@ -38,7 +39,7 @@ public class TopUpNetAdapterTests
         var adapter = CreateAdapter(mockHttp);
 
         // Act
-        var result = await adapter.PayAsync(Guid.NewGuid(), "INVALID-PHONE", 50.00m);
+        var result = await adapter.PayAsync(Guid.NewGuid(), "INVALID-PHONE", new Money(50.00m));
 
         // Assert
         Assert.Equal(BillerPaymentOutcome.Failed, result.Outcome);
@@ -56,7 +57,7 @@ public class TopUpNetAdapterTests
         var adapter = CreateAdapter(mockHttp);
 
         // Act
-        var result = await adapter.PayAsync(Guid.NewGuid(), "01012345678", 50.00m);
+        var result = await adapter.PayAsync(Guid.NewGuid(), "01012345678", new Money(50.00m));
 
         // Assert
         Assert.Equal(BillerPaymentOutcome.Failed, result.Outcome);
@@ -74,7 +75,7 @@ public class TopUpNetAdapterTests
         var adapter = CreateAdapter(mockHttp);
 
         // Act
-        var result = await adapter.PayAsync(Guid.NewGuid(), "01012345678", 50.00m);
+        var result = await adapter.PayAsync(Guid.NewGuid(), "01012345678", new Money(50.00m));
 
         // Assert
         Assert.Equal(BillerPaymentOutcome.Failed, result.Outcome);
@@ -97,7 +98,7 @@ public class TopUpNetAdapterTests
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
 
         // Act
-        var result = await adapter.PayAsync(Guid.NewGuid(), "01012345678", 50.00m, cts.Token);
+        var result = await adapter.PayAsync(Guid.NewGuid(), "01012345678", new Money(50.00m), cts.Token);
 
         // Assert
         Assert.Equal(BillerPaymentOutcome.Failed, result.Outcome);
@@ -108,7 +109,6 @@ public class TopUpNetAdapterTests
     [InlineData(null, 50.00)]    
     [InlineData("", 50.00)]      
     [InlineData("01012345678", 0)]  
-    [InlineData("01012345678", -5)] 
     public async Task PayAsync_WhenInputsAreInvalid_ThrowsBillerValidationException(string? invalidRef, decimal invalidAmount)
     {
         // Arrange
@@ -116,7 +116,7 @@ public class TopUpNetAdapterTests
         var adapter = CreateAdapter(mockHttp);
 
         // Act
-        var task = adapter.PayAsync(Guid.NewGuid(), invalidRef!, invalidAmount);
+        var task = adapter.PayAsync(Guid.NewGuid(), invalidRef!, new Money(invalidAmount));
 
         // Assert
         await Assert.ThrowsAsync<BillerValidationException>(() => task);

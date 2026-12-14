@@ -3,6 +3,7 @@ using System.Text;
 using System.Xml.Linq;
 using PayLink.BillerIntegration.Domain.Exceptions;
 using PayLink.Contracts.Billers;
+using PayLink.Shared.ValueObjects;
 
 
 namespace PayLink.BillerIntegration.Infrastructure.Adapters;
@@ -18,7 +19,7 @@ public class AquaCoAdapter : IBillerAdapter, IInquiryAdapter
 
     public string BillerCode => "AQUA";
 
-    public async Task<decimal> InquireAsync(string customerReference, CancellationToken ct = default)
+    public async Task<Money> InquireAsync(string customerReference, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(customerReference))
             throw new BillerValidationException("Customer reference cannot be empty.");
@@ -44,23 +45,23 @@ public class AquaCoAdapter : IBillerAdapter, IInquiryAdapter
         var amountStr = doc.Root?.Element("BillAmount")?.Value;
 
         if (decimal.TryParse(amountStr, out var amount))
-            return amount;
+            return new Money(amount);
 
         throw new BillerServiceUnavailableException("AquaCo"); // Fallback if XML is malformed
     }
 
-    public async Task<BillerPaymentResult> PayAsync(Guid paymentId, string customerReference, decimal amount, CancellationToken ct = default)
+    public async Task<BillerPaymentResult> PayAsync(Guid paymentId, string customerReference, Money amount, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(customerReference))
             throw new BillerValidationException("Customer reference cannot be empty.");
         
-        if (amount <= 0)
+        if (amount is null || amount.Amount <= 0)
             throw new BillerValidationException("Amount must be greater than zero.");
 
         var client = _httpClientFactory.CreateClient();
         
         // Build SOAP XML Payload
-        var xmlPayload = $"<PaymentRequest><MeterNumber>{customerReference}</MeterNumber><Amount>{amount}</Amount><Reference>{paymentId}</Reference></PaymentRequest>";
+        var xmlPayload = $"<PaymentRequest><MeterNumber>{customerReference}</MeterNumber><Amount>{amount.Amount}</Amount><Reference>{paymentId}</Reference></PaymentRequest>";
         var content = new StringContent(xmlPayload, Encoding.UTF8, "text/xml");
 
         var response = await client.PostAsync("/api/pay", content, ct);

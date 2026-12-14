@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using PayLink.BillerIntegration.Domain.Exceptions;
 using PayLink.Contracts.Billers;
+using PayLink.Shared.ValueObjects;
 
 
 namespace PayLink.BillerIntegration.Infrastructure.Adapters;
@@ -18,7 +19,7 @@ public class ElectroCoAdapter : IBillerAdapter, IInquiryAdapter, ISettlementAdap
 
     public string BillerCode => "ELECTRO";
 
-    public async Task<decimal> InquireAsync(string customerReference, CancellationToken ct = default)
+    public async Task<Money> InquireAsync(string customerReference, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(customerReference))
             throw new BillerValidationException("Customer reference cannot be empty.");
@@ -35,19 +36,19 @@ public class ElectroCoAdapter : IBillerAdapter, IInquiryAdapter, ISettlementAdap
         var json = await response.Content.ReadAsStringAsync(ct);
         using var doc = JsonDocument.Parse(json);
         
-        return doc.RootElement.GetProperty("billAmount").GetDecimal();
+        return new Money(doc.RootElement.GetProperty("billAmount").GetDecimal());
     }
 
-    public async Task<BillerPaymentResult> PayAsync(Guid paymentId, string customerReference, decimal amount, CancellationToken ct = default)
+    public async Task<BillerPaymentResult> PayAsync(Guid paymentId, string customerReference, Money amount, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(customerReference))
             throw new BillerValidationException("Customer reference cannot be empty.");
         
-        if (amount <= 0)
+        if (amount is null || amount.Amount <= 0)
             throw new BillerValidationException("Amount must be greater than zero.");
 
         var client = _httpClientFactory.CreateClient();
-        var payload = new { MeterNumber = customerReference, Amount = amount, Reference = paymentId.ToString() };
+        var payload = new { MeterNumber = customerReference, Amount = amount.Amount, Reference = paymentId.ToString() };
 
         try
         {

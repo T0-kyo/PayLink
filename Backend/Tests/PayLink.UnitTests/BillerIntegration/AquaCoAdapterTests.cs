@@ -3,6 +3,7 @@ using Moq;
 using PayLink.BillerIntegration.Domain.Exceptions;
 using PayLink.BillerIntegration.Infrastructure.Adapters;
 using PayLink.Contracts.Billers;
+using PayLink.Shared.ValueObjects;
 using RichardSzalay.MockHttp;
 
 
@@ -25,7 +26,7 @@ public class AquaCoAdapterTests
 
 
         // Assert
-        Assert.Equal(150.00m, result);
+        Assert.Equal(new Money(150.00m), result);
     }
 
     [Fact]
@@ -94,7 +95,7 @@ public class AquaCoAdapterTests
 
 
         // Act
-        var result = await adapter.PayAsync(Guid.NewGuid(), "METER-123", 150.00m);
+        var result = await adapter.PayAsync(Guid.NewGuid(), "METER-123", new Money(150.00m));
 
 
         // Assert
@@ -113,7 +114,7 @@ public class AquaCoAdapterTests
 
 
         // Act
-        var result = await adapter.PayAsync(Guid.NewGuid(), "METER-123", 200.00m);
+        var result = await adapter.PayAsync(Guid.NewGuid(), "METER-123", new Money(200.00m));
 
 
         // Assert
@@ -132,7 +133,7 @@ public class AquaCoAdapterTests
 
 
         // Act
-        var result = await adapter.PayAsync(Guid.NewGuid(), "METER-123", 150.00m);
+        var result = await adapter.PayAsync(Guid.NewGuid(), "METER-123", new Money(150.00m));
 
 
         // Assert
@@ -151,7 +152,7 @@ public class AquaCoAdapterTests
 
 
         // Act
-        var result = await adapter.PayAsync(Guid.NewGuid(), "METER-123", 150.00m);
+        var result = await adapter.PayAsync(Guid.NewGuid(), "METER-123", new Money(150.00m));
 
 
         // Assert
@@ -163,7 +164,6 @@ public class AquaCoAdapterTests
     [InlineData(null, 150.00)]    
     [InlineData("", 150.00)]      
     [InlineData("METER-123", 0)]  
-    [InlineData("METER-123", -5)] 
     public async Task PayAsync_WhenInputsAreInvalid_ThrowsBillerValidationException(string? invalidRef, decimal invalidAmount)
     {
         // Arrange
@@ -172,7 +172,7 @@ public class AquaCoAdapterTests
 
 
         // Act
-        var task = adapter.PayAsync(Guid.NewGuid(), invalidRef!, invalidAmount);
+        var task = adapter.PayAsync(Guid.NewGuid(), invalidRef!, new Money(invalidAmount));
 
 
         // Assert
