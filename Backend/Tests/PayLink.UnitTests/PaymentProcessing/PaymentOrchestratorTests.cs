@@ -6,7 +6,9 @@ using PayLink.Contracts.Wallet;
 using PayLink.PaymentProcessing.Application;
 using PayLink.PaymentProcessing.Domain;
 using PayLink.PaymentProcessing.Domain.Fraud;
+using PayLink.Shared.ValueObjects;
 using PayLink.PaymentProcessing.Infrastructure.Persistence;
+
 
 namespace PayLink.Tests.PaymentProcessing;
 
@@ -195,11 +197,9 @@ public class PaymentOrchestratorTests
     private class FakeBillerGateway(BillerPaymentOutcome outcome, string? reason = null) : IBillerGateway
     {
         public int PayCalls { get; private set; }
-
-        public Task<decimal> InquireAsync(string billerCode, string customerReference, CancellationToken ct = default) =>
-            Task.FromResult(100m);
-
-        public Task<BillerPaymentResult> PayAsync(Guid paymentId, string billerCode, string customerReference, decimal amount, CancellationToken ct = default)
+        public Task<Money> InquireAsync(string billerCode, string customerReference, CancellationToken ct = default) =>
+            Task.FromResult(new Money(100m));
+        public Task<BillerPaymentResult> PayAsync(Guid paymentId, string billerCode, string customerReference, Money amount, CancellationToken ct = default)
         {
             PayCalls++;
             return Task.FromResult(new BillerPaymentResult(outcome, FailureReason: reason));

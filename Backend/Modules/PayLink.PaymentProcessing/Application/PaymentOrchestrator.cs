@@ -1,11 +1,13 @@
 using MediatR;
 using PayLink.Contracts.Billers;
 using PayLink.Contracts.Fees;
+using PayLink.Shared.ValueObjects;
 using PayLink.Contracts.Payments;
 using PayLink.Contracts.Wallet;
 using PayLink.PaymentProcessing.Domain;
 using PayLink.PaymentProcessing.Domain.Fraud;
 using PayLink.PaymentProcessing.Infrastructure.Persistence;
+
 
 namespace PayLink.PaymentProcessing.Application;
 
@@ -48,7 +50,7 @@ public class PaymentOrchestrator(
             payment.Id,
             command.BillerCode,
             command.CustomerReference,
-            command.Amount,
+            new Money(command.Amount),
             ct);
 
         switch (billerResult.Outcome)
