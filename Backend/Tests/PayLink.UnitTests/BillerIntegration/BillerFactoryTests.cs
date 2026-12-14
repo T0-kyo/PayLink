@@ -31,8 +31,11 @@ public class BillerFactoryTests
         Assert.Equal(mockElectro.Object, result);
     }
 
-    [Fact]
-    public void GetPaymentAdapter_WhenBillerCodeIsLowercase_ReturnsAdapter()
+    [Theory]
+    [InlineData("electro")]
+    [InlineData("Electro")]
+    [InlineData("eLeCtRo")]
+    public void GetPaymentAdapter_WhenBillerCodeHasDifferentCasing_ReturnsAdapter(string billerCode)
     {
         // Arrange
         var mockElectro = new Mock<IBillerAdapter>();
@@ -44,7 +47,7 @@ public class BillerFactoryTests
             new List<ISettlementAdapter>());
 
         // Act
-        var result = factory.GetPaymentAdapter("electro");
+        var result = factory.GetPaymentAdapter(billerCode);
 
         // Assert
         Assert.Equal(mockElectro.Object, result);
@@ -121,8 +124,11 @@ public class BillerFactoryTests
         Assert.Equal(mockAqua.Object, result);
     }
 
-    [Fact]
-    public void GetInquiryAdapter_WhenBillerCodeIsLowercase_ReturnsAdapter()
+    [Theory]
+    [InlineData("aqua")]
+    [InlineData("Aqua")]
+    [InlineData("aQuA")]
+    public void GetInquiryAdapter_WhenBillerCodeHasDifferentCasing_ReturnsAdapter(string billerCode)
     {
         // Arrange
         var mockAqua = new Mock<IInquiryAdapter>();
@@ -134,7 +140,7 @@ public class BillerFactoryTests
             new List<ISettlementAdapter>());
 
         // Act
-        var result = factory.GetInquiryAdapter("aqua");
+        var result = factory.GetInquiryAdapter(billerCode);
 
         // Assert
         Assert.Equal(mockAqua.Object, result);
@@ -212,8 +218,11 @@ public class BillerFactoryTests
         Assert.Equal(mockElectro.Object, result);
     }
 
-    [Fact]
-    public void GetSettlementAdapter_WhenBillerCodeIsLowercase_ReturnsAdapter()
+    [Theory]
+    [InlineData("electro")]
+    [InlineData("Electro")]
+    [InlineData("eLeCtRo")]
+    public void GetSettlementAdapter_WhenBillerCodeHasDifferentCasing_ReturnsAdapter(string billerCode)
     {
         // Arrange
         var mockElectro = new Mock<ISettlementAdapter>();
@@ -225,7 +234,7 @@ public class BillerFactoryTests
             new List<ISettlementAdapter> { mockElectro.Object });
 
         // Act
-        var result = factory.GetSettlementAdapter("electro");
+        var result = factory.GetSettlementAdapter(billerCode);
 
         // Assert
         Assert.Equal(mockElectro.Object, result);
