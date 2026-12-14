@@ -57,6 +57,7 @@ public class PaymentOrchestrator(
         {
             case BillerPaymentOutcome.Completed:
                 payment.MarkCompleted();
+                payment.SetBillerReference(billerResult.ExternalReference);
                 await wallet.CaptureHoldAsync(command.AccountId, payment.Id, totalAmount, ct);
                 await mediator.Publish(
                     new PaymentCompletedEvent(
@@ -72,6 +73,7 @@ public class PaymentOrchestrator(
             case BillerPaymentOutcome.Failed:
                 var reason = billerResult.FailureReason ?? "Biller declined.";
                 payment.MarkFailed(reason);
+                payment.SetBillerReference(billerResult.ExternalReference);
                 await wallet.ReleaseHoldAsync(command.AccountId, payment.Id, totalAmount, ct);
                 payment.MarkRefunded();
                 await mediator.Publish(

@@ -13,6 +13,7 @@ public class Payment : BaseEntity
     public string BillerCode { get; private set; } = string.Empty;
     public Money Amount { get; private set; } = new(0m);
     public Money Fee { get; private set; } = new(0m);
+    public string? BillerReference { get; private set; }
     public PaymentStatus Status { get; private set; }
     public string? FailureReason { get; private set; }
     public int RetryCount { get; private set; }
@@ -46,6 +47,15 @@ public class Payment : BaseEntity
     public void SetFee(Money fee)
     {
         Fee = fee;
+        MarkAsUpdated();
+    }
+
+    public void SetBillerReference(string? billerReference)
+    {
+        if (string.IsNullOrWhiteSpace(billerReference))
+            return;
+
+        BillerReference = billerReference.Trim();
         MarkAsUpdated();
     }
 
