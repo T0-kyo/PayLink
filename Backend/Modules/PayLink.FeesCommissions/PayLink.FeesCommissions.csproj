@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    MERGE, DON'T OVERWRITE: keep the <TargetFramework> and the MediatR <PackageReference>
+    that `dotnet new classlib` / `dotnet add package MediatR` generated for you.
+    What this module adds on top of the scaffold:
+      * FrameworkReference Microsoft.AspNetCore.App  (Minimal API endpoints + Options binding)
+      * InternalsVisibleTo for the unit-test project (handlers/adapters are `internal`)
+  -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>PayLink.FeesCommissions</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PayLink.UnitTests" />
+    <InternalsVisibleTo Include="PayLink.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\PayLink.Shared\PayLink.Shared.csproj" />
+    <ProjectReference Include="..\..\PayLink.Contracts\PayLink.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>
