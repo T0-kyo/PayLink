@@ -15,6 +15,7 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
 
         builder.Property(x => x.AccountId).IsRequired();
         builder.Property(x => x.BillerCode).IsRequired().HasMaxLength(50);
+        builder.Property(x => x.CustomerReference).IsRequired().HasMaxLength(200);
 
         // Convert Money Value Object <-> PostgreSQL decimal(14,2)
         builder.Property(x => x.Amount)
@@ -41,7 +42,7 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
 
         builder.Property(x => x.FailureReason).HasMaxLength(500);
 
-        // Indexes for fast fraud queries (9B) and unknown retry polling (9C)
+        // Indexes for fast fraud queries and unknown retry polling
         builder.HasIndex(x => new { x.AccountId, x.CreatedAt });
         builder.HasIndex(x => x.Status);
         builder.HasIndex(x => new { x.Status, x.NextRetryAt });

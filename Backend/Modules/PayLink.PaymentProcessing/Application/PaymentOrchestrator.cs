@@ -21,7 +21,7 @@ public class PaymentOrchestrator(
 {
     public async Task<Payment> ProcessAsync(ProcessPaymentCommand command, FraudCheckContext fraudContext, CancellationToken ct = default)
     {
-        var payment = new Payment(command.AccountId, command.BillerCode, command.Amount);
+        var payment = new Payment(command.AccountId, command.BillerCode, command.Amount, command.CustomerReference);
 
         var fraudResult = fraudChain.Handle(fraudContext);
         if (!fraudResult.IsAllowed)
