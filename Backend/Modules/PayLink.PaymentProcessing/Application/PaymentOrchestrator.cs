@@ -1,4 +1,3 @@
-using MediatR;
 using PayLink.Contracts.Billers;
 using PayLink.Contracts.Fees;
 using PayLink.Shared.ValueObjects;
@@ -7,6 +6,7 @@ using PayLink.Contracts.Wallet;
 using PayLink.PaymentProcessing.Domain;
 using PayLink.PaymentProcessing.Domain.Fraud;
 using PayLink.PaymentProcessing.Infrastructure.Persistence;
+using PayLink.Contracts.Outbox;
 
 
 namespace PayLink.PaymentProcessing.Application;
@@ -17,7 +17,7 @@ public class PaymentOrchestrator(
     IWalletService wallet,
     IFeeCalculator fees,
     IBillerGateway biller,
-    IPublisher mediator)
+    IOutboxWriter outbox)
 {
     public async Task<Payment> ProcessAsync(ProcessPaymentCommand command, FraudCheckContext fraudContext, CancellationToken ct = default)
     {
@@ -59,15 +59,14 @@ public class PaymentOrchestrator(
                 payment.MarkCompleted();
                 payment.SetBillerReference(billerResult.ExternalReference);
                 await wallet.CaptureHoldAsync(command.AccountId, payment.Id, totalAmount, ct);
-                await mediator.Publish(
+                outbox.Enqueue(
                     new PaymentCompletedEvent(
                         payment.Id,
                         command.AccountId,
                         command.BillerCode,
                         command.Amount,
                         fee,
-                        DateTimeOffset.UtcNow),
-                    ct);
+                        DateTimeOffset.UtcNow));
                 break;
 
             case BillerPaymentOutcome.Failed:
@@ -76,15 +75,14 @@ public class PaymentOrchestrator(
                 payment.SetBillerReference(billerResult.ExternalReference);
                 await wallet.ReleaseHoldAsync(command.AccountId, payment.Id, totalAmount, ct);
                 payment.MarkRefunded();
-                await mediator.Publish(
+                outbox.Enqueue(
                     new PaymentFailedEvent(
                         payment.Id,
                         command.AccountId,
                         command.BillerCode,
                         command.Amount,
                         reason,
-                        DateTimeOffset.UtcNow),
-                    ct);
+                        DateTimeOffset.UtcNow));
                 break;
 
             case BillerPaymentOutcome.Unknown:
