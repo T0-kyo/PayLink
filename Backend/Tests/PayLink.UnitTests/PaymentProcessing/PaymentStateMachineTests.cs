@@ -1,5 +1,6 @@
 using PayLink.PaymentProcessing.Domain;
 using PayLink.Shared.Exceptions;
+using PayLink.Shared.ValueObjects;
 
 namespace PayLink.Tests.PaymentProcessing;
 
@@ -8,7 +9,7 @@ public class PaymentStateMachinetests
     [Fact]
     public void NewPayment_ShouldStartInInitiatedState()
     {
-        var payment = new Payment(Guid.NewGuid(), Guid.NewGuid(), "ELECTRO_CO", 350.00m);
+        var payment = new Payment(Guid.NewGuid(), Guid.NewGuid(), "ELECTRO_CO", new Money(350.00m), "CUST-001");
         Assert.Equal(PaymentStatus.Initiated, payment.Status);
     }
 
@@ -17,7 +18,7 @@ public class PaymentStateMachinetests
     [InlineData(PaymentStatus.Rejected)]
     public void Initiated_ShouldAllowValidTransitions(PaymentStatus to)
     {
-        var payment = new Payment(Guid.NewGuid(), Guid.NewGuid(), "ELECTRO_CO", 350.00m);
+        var payment = new Payment(Guid.NewGuid(), Guid.NewGuid(), "ELECTRO_CO", new Money(350.00m), "CUST-001");
         if (to == PaymentStatus.FundsHeld) payment.MarkFundsHeld();
         else payment.MarkRejected("Insufficient funds");
 
@@ -27,7 +28,7 @@ public class PaymentStateMachinetests
     [Fact]
     public void FullHappyPath_ShouldReachCompleted()
     {
-        var payment = new Payment(Guid.NewGuid(), Guid.NewGuid(), "ELECTRO_CO", 350.00m);
+        var payment = new Payment(Guid.NewGuid(), Guid.NewGuid(), "ELECTRO_CO", new Money(350.00m), "CUST-001");
         payment.MarkFundsHeld();
         payment.MarkSentToBiller();
         payment.MarkCompleted();
@@ -38,7 +39,7 @@ public class PaymentStateMachinetests
     [Fact]
     public void TimeoutThenFailure_ShouldAllowRefund()
     {
-        var payment = new Payment(Guid.NewGuid(), Guid.NewGuid(), "ELECTRO_CO", 350.00m);
+        var payment = new Payment(Guid.NewGuid(), Guid.NewGuid(), "ELECTRO_CO", new Money(350.00m), "CUST-001");
         payment.MarkFundsHeld();
         payment.MarkSentToBiller();
         payment.MarkUnknown();
@@ -51,7 +52,7 @@ public class PaymentStateMachinetests
     [Fact]
     public void UnknownPayment_CannotBeRefundedDirectly()
     {
-        var payment = new Payment(Guid.NewGuid(), Guid.NewGuid(), "ELECTRO_CO", 350.00m);
+        var payment = new Payment(Guid.NewGuid(), Guid.NewGuid(), "ELECTRO_CO", new Money(350.00m), "CUST-001");
         payment.MarkFundsHeld();
         payment.MarkSentToBiller();
         payment.MarkUnknown();
@@ -62,7 +63,7 @@ public class PaymentStateMachinetests
     [Fact]
     public void CompletedPayment_CannotTransitionToFailed()
     {
-        var payment = new Payment(Guid.NewGuid(), Guid.NewGuid(), "ELECTRO_CO", 350.00m);
+        var payment = new Payment(Guid.NewGuid(), Guid.NewGuid(), "ELECTRO_CO", new Money(350.00m), "CUST-001");
         payment.MarkFundsHeld();
         payment.MarkSentToBiller();
         payment.MarkCompleted();
@@ -76,7 +77,7 @@ public class PaymentStateMachinetests
     public void NewPayment_WithInvalidBillerCode_ShouldThrowArgumentException(string invalidBillerCode)
     {
         Assert.Throws<ArgumentException>(() =>
-            new Payment(Guid.NewGuid(), invalidBillerCode, 350.00m));
+            new Payment(Guid.NewGuid(), invalidBillerCode, new Money(350.00m), "CUST-001"));
     }
 
     [Theory]
@@ -85,6 +86,6 @@ public class PaymentStateMachinetests
     public void NewPayment_WithNonPositiveAmount_ShouldThrowDomainException(decimal invalidAmount)
     {
         Assert.Throws<DomainException>(() =>
-            new Payment(Guid.NewGuid(), "ELECTRO_CO", invalidAmount));
+            new Payment(Guid.NewGuid(), "ELECTRO_CO", new Money(invalidAmount), "CUST-001"));
     }
 }

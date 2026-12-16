@@ -11,6 +11,7 @@ public class Payment : BaseEntity
 
     public Guid AccountId { get; private set; }
     public string BillerCode { get; private set; } = string.Empty;
+    public string CustomerReference { get; private set; } = string.Empty;
     public Money Amount { get; private set; } = new(0m);
     public Money Fee { get; private set; } = new(0m);
     public string? BillerReference { get; private set; }
@@ -24,22 +25,25 @@ public class Payment : BaseEntity
     // Required by EF Core when loading rows from PostgreSQL
     private Payment() { }
 
-    public Payment(Guid accountId, string billerCode, Money amount)
+    public Payment(Guid accountId, string billerCode, Money amount, string customerReference)
     {
         if (string.IsNullOrWhiteSpace(billerCode))
             throw new ArgumentException("Biller code is required.", nameof(billerCode));
+        if (string.IsNullOrWhiteSpace(customerReference))
+            throw new DomainException("Customer reference is required.");
         if (amount is null || amount.Amount <= 0)
             throw new DomainException("Amount must be greater than zero.");
 
         AccountId = accountId;
         BillerCode = billerCode;
+        CustomerReference = customerReference;
         Amount = amount;
         Status = PaymentStatus.Initiated;
         _state = new InitiatedState();
     }
 
-    public Payment(Guid id, Guid accountId, string billerCode, Money amount)
-        : this(accountId, billerCode, amount)
+    public Payment(Guid id, Guid accountId, string billerCode, Money amount, string customerReference)
+        : this(accountId, billerCode, amount, customerReference)
     {
         Id = id;
     }

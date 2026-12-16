@@ -1,17 +1,18 @@
-using MediatR;
 using Microsoft.Extensions.Logging;
 using PayLink.Contracts.Billers;
+using PayLink.Contracts.Outbox;
 using PayLink.Contracts.Payments;
 using PayLink.Contracts.Wallet;
 using PayLink.PaymentProcessing.Domain;
 using PayLink.PaymentProcessing.Infrastructure.Persistence;
+
 
 namespace PayLink.PaymentProcessing.Application;
 
 public class PaymentCallbackService(
     IPaymentRepository repo,
     IWalletService wallet,
-    IPublisher mediator,
+    IOutboxWriter outbox,
     ILogger<PaymentCallbackService> logger) : IPaymentCallbackService
 {
     public async Task HandleBillerCallbackAsync(
@@ -46,15 +47,14 @@ public class PaymentCallbackService(
                 payment.MarkCompleted();
                 payment.SetBillerReference(externalReference);
                 await wallet.CaptureHoldAsync(payment.AccountId, payment.Id, totalAmount, ct);
-                await mediator.Publish(
+                outbox.Enqueue(
                     new PaymentCompletedEvent(
                         payment.Id,
                         payment.AccountId,
                         payment.BillerCode,
                         payment.Amount.Amount,
                         payment.Fee.Amount,
-                        DateTimeOffset.UtcNow),
-                    ct);
+                        DateTimeOffset.UtcNow));
                 break;
 
             case BillerPaymentOutcome.Failed:
@@ -65,15 +65,14 @@ public class PaymentCallbackService(
                 payment.SetBillerReference(externalReference);
                 await wallet.ReleaseHoldAsync(payment.AccountId, payment.Id, totalAmount, ct);
                 payment.MarkRefunded();
-                await mediator.Publish(
+                outbox.Enqueue(
                     new PaymentFailedEvent(
                         payment.Id,
                         payment.AccountId,
                         payment.BillerCode,
                         payment.Amount.Amount,
                         reason,
-                        DateTimeOffset.UtcNow),
-                    ct);
+                        DateTimeOffset.UtcNow));
                 break;
 
             case BillerPaymentOutcome.Unknown:

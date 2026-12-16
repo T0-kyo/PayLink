@@ -1,6 +1,7 @@
 using MediatR;
 using PayLink.Contracts.Billers;
 using PayLink.Contracts.Fees;
+using PayLink.Contracts.Outbox;
 using PayLink.Contracts.Payments;
 using PayLink.Contracts.Wallet;
 using PayLink.PaymentProcessing.Application;
@@ -20,9 +21,9 @@ public class PaymentOrchestratorTests
         var wallet = new FakeWalletPort(holdSucceeds: true);
         var fees = new FakeFeeCalculatorPort(fee: 10m);
         var biller = new FakeBillerGateway(BillerPaymentOutcome.Completed);
-        var publisher = new FakePublisher();
+        var outbox = new FakeOutboxWriter();
         var repo = new FakePaymentRepository();
-        var orchestrator = CreateOrchestrator(repo, wallet, fees, biller, publisher);
+        var orchestrator = CreateOrchestrator(repo, wallet, fees, biller, outbox);
 
         var command = new ProcessPaymentCommand(
             IdempotencyKey: "key-123",
@@ -39,7 +40,7 @@ public class PaymentOrchestratorTests
         Assert.Equal(1, wallet.HoldCalls);
         Assert.Equal(1, wallet.CaptureCalls);
         Assert.Equal(0, wallet.ReleaseCalls);
-        Assert.Single(publisher.CompletedEvents);
+        Assert.Single(outbox.CompletedEvents);
     }
 
     [Fact]
@@ -47,7 +48,7 @@ public class PaymentOrchestratorTests
     {
         var wallet = new FakeWalletPort(holdSucceeds: true);
         var biller = new FakeBillerGateway(BillerPaymentOutcome.Completed);
-        var orchestrator = CreateOrchestrator(new FakePaymentRepository(), wallet, new FakeFeeCalculatorPort(5m), biller, new FakePublisher());
+        var orchestrator = CreateOrchestrator(new FakePaymentRepository(), wallet, new FakeFeeCalculatorPort(5m), biller, new FakeOutboxWriter());
 
         var command = new ProcessPaymentCommand(
             IdempotencyKey: "fraud-1",
@@ -70,7 +71,7 @@ public class PaymentOrchestratorTests
     {
         var wallet = new FakeWalletPort(holdSucceeds: false);
         var biller = new FakeBillerGateway(BillerPaymentOutcome.Completed);
-        var orchestrator = CreateOrchestrator(new FakePaymentRepository(), wallet, new FakeFeeCalculatorPort(5m), biller, new FakePublisher());
+        var orchestrator = CreateOrchestrator(new FakePaymentRepository(), wallet, new FakeFeeCalculatorPort(5m), biller, new FakeOutboxWriter());
 
         var command = new ProcessPaymentCommand(
             IdempotencyKey: "nsf-1",
@@ -93,8 +94,8 @@ public class PaymentOrchestratorTests
     {
         var wallet = new FakeWalletPort(holdSucceeds: true);
         var biller = new FakeBillerGateway(BillerPaymentOutcome.Failed, "Biller declined");
-        var publisher = new FakePublisher();
-        var orchestrator = CreateOrchestrator(new FakePaymentRepository(), wallet, new FakeFeeCalculatorPort(5m), biller, publisher);
+        var outbox = new FakeOutboxWriter();
+        var orchestrator = CreateOrchestrator(new FakePaymentRepository(), wallet, new FakeFeeCalculatorPort(5m), biller, outbox);
 
         var command = new ProcessPaymentCommand(
             IdempotencyKey: "fail-1",
@@ -110,7 +111,7 @@ public class PaymentOrchestratorTests
         Assert.Equal(PaymentStatus.Refunded, result.Status);
         Assert.Equal(1, wallet.ReleaseCalls);
         Assert.Equal(0, wallet.CaptureCalls);
-        Assert.Single(publisher.FailedEvents);
+        Assert.Single(outbox.FailedEvents);
     }
 
     [Fact]
@@ -118,7 +119,8 @@ public class PaymentOrchestratorTests
     {
         var wallet = new FakeWalletPort(holdSucceeds: true);
         var biller = new FakeBillerGateway(BillerPaymentOutcome.Unknown);
-        var orchestrator = CreateOrchestrator(new FakePaymentRepository(), wallet, new FakeFeeCalculatorPort(5m), biller, new FakePublisher());
+        var outbox = new FakeOutboxWriter();
+        var orchestrator = CreateOrchestrator(new FakePaymentRepository(), wallet, new FakeFeeCalculatorPort(5m), biller, outbox);
 
         var command = new ProcessPaymentCommand(
             IdempotencyKey: "unk-1",
@@ -134,6 +136,8 @@ public class PaymentOrchestratorTests
         Assert.Equal(PaymentStatus.Unknown, result.Status);
         Assert.Equal(0, wallet.CaptureCalls);
         Assert.Equal(0, wallet.ReleaseCalls);
+        Assert.Empty(outbox.CompletedEvents);
+        Assert.Empty(outbox.FailedEvents);
     }
 
     private static PaymentOrchestrator CreateOrchestrator(
@@ -141,11 +145,11 @@ public class PaymentOrchestratorTests
         IWalletService wallet,
         IFeeCalculator fees,
         IBillerGateway biller,
-        IPublisher publisher)
+        IOutboxWriter outbox)
     {
         var fraud = new AccountBlockedHandler();
         fraud.SetNext(new VelocityHandler(5)).SetNext(new DailyLimitHandler(5000m, 30000m));
-        return new PaymentOrchestrator(repo, fraud, wallet, fees, biller, publisher);
+        return new PaymentOrchestrator(repo, fraud, wallet, fees, biller, outbox);
     }
 
     // --- Lightweight Fakes ---
@@ -207,17 +211,16 @@ public class PaymentOrchestratorTests
 
         public Task<BillerPaymentResult> CheckPaymentStatusAsync(Guid paymentId, string billerCode, CancellationToken ct = default) =>
             Task.FromResult(new BillerPaymentResult(outcome, FailureReason: reason));
-
     }
 
-    private class FakePublisher : IPublisher
+    private class FakeOutboxWriter : IOutboxWriter
     {
         public List<PaymentCompletedEvent> CompletedEvents { get; } = [];
         public List<PaymentFailedEvent> FailedEvents { get; } = [];
 
-        public Task Publish(object notification, CancellationToken cancellationToken = default)
+        public void Enqueue(INotification integrationEvent)
         {
-            switch (notification)
+            switch (integrationEvent)
             {
                 case PaymentCompletedEvent completed:
                     CompletedEvents.Add(completed);
@@ -226,11 +229,6 @@ public class PaymentOrchestratorTests
                     FailedEvents.Add(failed);
                     break;
             }
-            return Task.CompletedTask;
         }
-
-        public Task Publish<TNotification>(TNotification notification, CancellationToken cancellationToken = default)
-            where TNotification : INotification
-            => Publish((object)notification, cancellationToken);
     }
 }

@@ -5,6 +5,7 @@ using PayLink.Host.Persistence;
 using PayLink.Host.Middleware;
 using PayLink.Host.Behaviors;
 using PayLink.Contracts.Data;
+using PayLink.Contracts.Outbox;
 
 using PayLink.PaymentProcessing;
 using PayLink.PaymentProcessing.Endpoints;
@@ -26,7 +27,6 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddHealthChecks();
 
 
-
 builder.Services.Configure<IdempotencySettings>(
     builder.Configuration.GetSection(IdempotencySettings.SectionName));
 
@@ -37,13 +37,11 @@ builder.Services.Configure<CleanupSettings>(
     builder.Configuration.GetSection(CleanupSettings.SectionName));
 
 
-
 builder.Services.AddDbContext<PayLinkDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 builder.Services.AddScoped<IApplicationDbContext>(provider =>
     provider.GetRequiredService<PayLinkDbContext>());
-
 
 
 builder.Services.AddMediatR(cfg =>
@@ -55,19 +53,17 @@ builder.Services.AddMediatR(cfg =>
 });
 
 
-
 builder.Services.AddHostedService<OutboxBackgroundService>();
 builder.Services.AddHostedService<DatabaseCleanupService>();
 
+builder.Services.AddScoped<IOutboxWriter, OutboxWriter>();
 
 
 builder.Services.AddPaymentProcessing();
 builder.Services.AddBillerIntegration(builder.Configuration);
 
 
-
 var app = builder.Build();
-
 
 
 app.UseExceptionHandler();
@@ -85,7 +81,6 @@ app.MapGet("/", () => Results.Ok(new { service = "paylink-core", status = "runni
 
 app.MapPaymentProcessingEndpoints();
 app.MapBillerIntegrationEndpoints();
-
 
 
 app.Run();

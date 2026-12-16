@@ -1,9 +1,11 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using PayLink.Contracts.Data;
+using PayLink.Contracts.Outbox;
 using PayLink.Contracts.Payments;
 using PayLink.PaymentProcessing.Domain;
 using PayLink.Shared.Exceptions;
+
 
 namespace PayLink.PaymentProcessing.Application;
 
@@ -14,7 +16,7 @@ public record ReviewRefundCommand(
 
 public class ReviewRefundHandler(
     IApplicationDbContext db,
-    IPublisher publisher)
+    IOutboxWriter outbox)
     : IRequestHandler<ReviewRefundCommand, RefundRequest>
 {
     public async Task<RefundRequest> Handle(ReviewRefundCommand request, CancellationToken ct)
@@ -33,14 +35,13 @@ public class ReviewRefundHandler(
 
             payment.MarkRefunded();
 
-            await publisher.Publish(
+            outbox.Enqueue(
                 new RefundApprovedEvent(
                     refund.Id,
                     refund.PaymentId,
                     refund.AccountId,
                     refund.Amount.Amount,
-                    DateTimeOffset.UtcNow),
-                ct);
+                    DateTimeOffset.UtcNow));
         }
         else
         {

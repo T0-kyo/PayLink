@@ -2,13 +2,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using PayLink.Contracts.Billers;
 using PayLink.Contracts.Fees;
+using PayLink.Contracts.Payments;
 using PayLink.Contracts.Wallet;
 using PayLink.PaymentProcessing.Application;
 using PayLink.PaymentProcessing.Configurations;
 using PayLink.PaymentProcessing.Domain.Fraud;
 using PayLink.PaymentProcessing.Infrastructure.Adapters;
+using PayLink.PaymentProcessing.Infrastructure.BackgroundServices;
 using PayLink.PaymentProcessing.Infrastructure.Persistence;
-using PayLink.Contracts.Payments;
 
 
 namespace PayLink.PaymentProcessing;
@@ -25,7 +26,13 @@ public static class PaymentProcessingModule
         services.AddOptions<FraudSettings>()
             .BindConfiguration(FraudSettings.SectionName);
 
-        // 3. Fraud Chain of Responsibility using IOptions<FraudSettings>
+        // 3. Bind UnknownRetrySettings ("UnknownRetry" section) — fail fast if missing/invalid
+        services.AddOptions<UnknownRetrySettings>()
+            .BindConfiguration(UnknownRetrySettings.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        // 4. Fraud Chain of Responsibility using IOptions<FraudSettings>
         services.AddScoped<IFraudCheckHandler>(sp =>
         {
             var settings = sp.GetRequiredService<IOptions<FraudSettings>>().Value;
@@ -40,14 +47,18 @@ public static class PaymentProcessingModule
             return blocked;
         });
 
-        // 4. Persistence & Stubs
+        // 5. Persistence & Stubs
         services.AddScoped<IPaymentRepository, EfPaymentRepository>();
         services.AddScoped<IWalletService, StubWallet>();
         services.AddScoped<IFeeCalculator, StubFeeCalculator>();
+
+        // 6. Orchestrator & Callback service
+        services.AddScoped<PaymentOrchestrator>();
         services.AddScoped<IPaymentCallbackService, PaymentCallbackService>();
 
-        // 5. Orchestrator
-        services.AddScoped<PaymentOrchestrator>();
+        // 7. Background worker for Unknown payment retries (1m / 5m / 15m)
+        services.AddHostedService<UnknownPaymentRetryService>();
+
         return services;
     }
 }
