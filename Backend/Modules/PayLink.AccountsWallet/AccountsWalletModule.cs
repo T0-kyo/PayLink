@@ -1,9 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using PayLink.AccountsWallet.Application.Ports;
 using PayLink.AccountsWallet.Application.Services;
 using PayLink.AccountsWallet.Application.Settings;
 using PayLink.AccountsWallet.Infrastructure.Adapters;
+using PayLink.AccountsWallet.Infrastructure.Seeding;
 using PayLink.AccountsWallet.Infrastructure.Persistence.Repositories;
 using PayLink.Contracts.Wallet;
 
@@ -27,6 +29,11 @@ public static class AccountsWalletModule
         services.AddScoped<IWalletRepository, WalletRepository>();
         services.AddScoped<ITopUpRepository, TopUpRepository>();
         services.AddScoped<ICardPaymentGateway, SimulatedCardPaymentAdapter>();
+        services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
+
+        // Authorization helper (needs ICurrentUser / IOutbox / ITokenIssuer, which the Host provides).
+        services.AddScoped<AccessGuard>();
+        services.AddHostedService<BootstrapAdminSeeder>();
 
         // Public contract exposed to other modules (via PayLink.Contracts only)
         services.AddScoped<IWalletService, WalletService>();

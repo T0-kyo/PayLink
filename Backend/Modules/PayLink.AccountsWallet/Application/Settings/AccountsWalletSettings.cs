@@ -30,6 +30,21 @@ public sealed class AccountsWalletSettings
     [Range(0.01, 1_000_000)]
     public decimal MaxTopUpAmount { get; init; }
 
+    [Range(6, 128)]
+    public int MinPasswordLength { get; init; }
+
+    /// <summary>PBKDF2 work factor for NEW hashes (existing hashes keep the iteration count they were created with).</summary>
+    [Range(100_000, 5_000_000)]
+    public int PasswordHashIterations { get; init; }
+
+    /// <summary>
+    /// Optional first-admin bootstrap (otherwise nobody could ever create staff). Leave the phone empty to disable.
+    /// Supply the password via user-secrets / environment variable (AccountsWallet__BootstrapAdminPassword).
+    /// </summary>
+    public string? BootstrapAdminPhone { get; init; }
+    public string? BootstrapAdminName { get; init; }
+    public string? BootstrapAdminPassword { get; init; }
+
     /// <summary>Simulated card gateway: this token is always declined (used by tests / demos).</summary>
     [Required]
     public string SimulatedDeclinedCardToken { get; init; } = string.Empty;

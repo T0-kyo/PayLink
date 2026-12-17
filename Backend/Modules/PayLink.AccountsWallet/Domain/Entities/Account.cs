@@ -16,10 +16,13 @@ public sealed class Account : BaseEntity
         // Required by EF Core.
         Phone = string.Empty;
         Name = string.Empty;
+        PasswordHash = string.Empty;
     }
 
     public string Phone { get; private set; }
     public string Name { get; private set; }
+    /// <summary>Salted PBKDF2 hash. The plain password is never stored, logged or returned.</summary>
+    public string PasswordHash { get; private set; }
     public AccountType Type { get; private set; }
     public VerificationLevel VerificationLevel { get; private set; }
     public bool IsBlocked { get; private set; }
@@ -27,18 +30,21 @@ public sealed class Account : BaseEntity
     public DateTime CreatedAt { get; private set; }
 
     /// <summary>FR-1: every new account starts with the Basic verification level.</summary>
-    public static Account Register(string phone, string name, AccountType type, DateTime utcNow)
+    public static Account Register(string phone, string name, AccountType type, string passwordHash, DateTime utcNow)
     {
         if (string.IsNullOrWhiteSpace(phone))
             throw new DomainException("Phone number is required.");
         if (string.IsNullOrWhiteSpace(name))
             throw new DomainException("Name is required.");
+        if (string.IsNullOrWhiteSpace(passwordHash))
+            throw new DomainException("A password hash is required.");
 
         return new Account
         {
             Id = Guid.NewGuid(),
             Phone = phone.Trim(),
             Name = name.Trim(),
+            PasswordHash = passwordHash,
             Type = type,
             VerificationLevel = VerificationLevel.Basic,
             IsBlocked = false,

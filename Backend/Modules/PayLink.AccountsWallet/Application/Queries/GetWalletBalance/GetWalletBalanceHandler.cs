@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PayLink.AccountsWallet.Application.DTOs;
 using PayLink.AccountsWallet.Domain.Entities;
 using PayLink.AccountsWallet.Domain.Exceptions;
+using PayLink.AccountsWallet.Application.Services;
 using PayLink.AccountsWallet.Domain.Services;
 using PayLink.Contracts.Data;
 
@@ -13,11 +14,13 @@ namespace PayLink.AccountsWallet.Application.Queries.GetWalletBalance;
 /// are projected and folded with the SAME <see cref="WalletDomainService"/> the aggregate uses.
 /// (Money is persisted through a value converter, so SUM cannot run in SQL.)
 /// </summary>
-internal sealed class GetWalletBalanceHandler(IApplicationDbContext db)
+internal sealed class GetWalletBalanceHandler(IApplicationDbContext db, AccessGuard guard)
     : IRequestHandler<GetWalletBalanceQuery, WalletBalanceDto>
 {
     public async Task<WalletBalanceDto> Handle(GetWalletBalanceQuery request, CancellationToken ct)
     {
+        guard.EnsureCanReadWallet(request.WalletId); // owner or staff only
+
         var currency = await db.Set<Wallet>()
             .AsNoTracking()
             .Where(w => w.Id == request.WalletId)

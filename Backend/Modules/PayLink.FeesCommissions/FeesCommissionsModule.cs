@@ -25,6 +25,7 @@ public static class FeesCommissionsModule
         services.AddScoped<IFeeRuleRepository, FeeRuleRepository>();
         services.AddScoped<ICommissionRepository, CommissionRepository>();
         services.AddScoped<CommissionCalculator>();
+        services.AddScoped<CommissionAccessPolicy>(); // needs ICurrentUser (Host)
 
         // Public contract exposed to other modules (via PayLink.Contracts only)
         services.AddScoped<IFeeCalculator, FeeCalculator>();

@@ -14,6 +14,7 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
 
         builder.Property(a => a.Phone).HasMaxLength(20).IsRequired();
         builder.Property(a => a.Name).HasMaxLength(200).IsRequired();
+        builder.Property(a => a.PasswordHash).HasMaxLength(256).IsRequired();
         builder.Property(a => a.Type).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(a => a.VerificationLevel).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(a => a.IsBlocked).IsRequired();

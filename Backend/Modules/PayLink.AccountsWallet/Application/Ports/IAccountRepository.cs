@@ -6,6 +6,7 @@ namespace PayLink.AccountsWallet.Application.Ports;
 public interface IAccountRepository
 {
     Task<Account?> GetByIdAsync(Guid accountId, CancellationToken ct);
+    Task<Account?> GetByPhoneAsync(string phone, CancellationToken ct);
     Task<bool> ExistsByPhoneAsync(string phone, CancellationToken ct);
     void Add(Account account);
 }

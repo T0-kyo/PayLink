@@ -1,16 +1,19 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using PayLink.AccountsWallet.Application.DTOs;
+using PayLink.AccountsWallet.Application.Services;
 using PayLink.AccountsWallet.Domain.Entities;
 using PayLink.Contracts.Data;
 using PayLink.Shared.Exceptions;
 
 namespace PayLink.AccountsWallet.Application.Queries.GetAccount;
 
-internal sealed class GetAccountHandler(IApplicationDbContext db) : IRequestHandler<GetAccountQuery, AccountDto>
+internal sealed class GetAccountHandler(IApplicationDbContext db, AccessGuard guard) : IRequestHandler<GetAccountQuery, AccountDto>
 {
     public async Task<AccountDto> Handle(GetAccountQuery request, CancellationToken ct)
     {
+        guard.EnsureCanReadAccount(request.AccountId); // the account itself or staff only
+
         var row = await db.Set<Account>()
             .AsNoTracking()
             .Where(a => a.Id == request.AccountId)

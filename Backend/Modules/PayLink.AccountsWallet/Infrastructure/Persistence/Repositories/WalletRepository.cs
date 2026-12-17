@@ -12,5 +12,16 @@ internal sealed class WalletRepository(IApplicationDbContext db) : IWalletReposi
             .Include(w => w.Entries)
             .FirstOrDefaultAsync(w => w.Id == walletId, ct);
 
+    public async Task<Guid?> GetWalletIdByAccountIdAsync(Guid accountId, CancellationToken ct)
+    {
+        var id = await db.Set<Wallet>()
+            .AsNoTracking()
+            .Where(w => w.AccountId == accountId)
+            .Select(w => w.Id)
+            .FirstOrDefaultAsync(ct);
+
+        return id == Guid.Empty ? null : id;
+    }
+
     public void Add(Wallet wallet) => db.Set<Wallet>().Add(wallet);
 }

@@ -10,6 +10,9 @@ internal sealed class AccountRepository(IApplicationDbContext db) : IAccountRepo
     public Task<Account?> GetByIdAsync(Guid accountId, CancellationToken ct)
         => db.Set<Account>().FirstOrDefaultAsync(a => a.Id == accountId, ct);
 
+    public Task<Account?> GetByPhoneAsync(string phone, CancellationToken ct)
+        => db.Set<Account>().FirstOrDefaultAsync(a => a.Phone == phone, ct);
+
     public Task<bool> ExistsByPhoneAsync(string phone, CancellationToken ct)
         => db.Set<Account>().AnyAsync(a => a.Phone == phone, ct);
 

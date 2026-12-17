@@ -3,23 +3,28 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using PayLink.Contracts.Data;
 using PayLink.FeesCommissions.Application.DTOs;
+using PayLink.FeesCommissions.Application.Services;
 using PayLink.FeesCommissions.Application.Settings;
 using PayLink.FeesCommissions.Domain.Entities;
 
 namespace PayLink.FeesCommissions.Application.Queries.GetCommissions;
 
-internal sealed class GetCommissionsHandler(IApplicationDbContext db, IOptions<FeesCommissionsSettings> options)
+internal sealed class GetCommissionsHandler(
+    IApplicationDbContext db, IOptions<FeesCommissionsSettings> options, CommissionAccessPolicy access)
     : IRequestHandler<GetCommissionsQuery, PagedResult<CommissionDto>>
 {
     public async Task<PagedResult<CommissionDto>> Handle(GetCommissionsQuery request, CancellationToken ct)
     {
+        // AUTHORIZATION: an agent only ever sees their OWN commissions; staff may filter by any agent.
+        var agentFilter = access.ResolveAgentFilter(request.AgentId);
+
         var settings = options.Value;
         var page = Math.Max(request.Page ?? 1, 1);
         var pageSize = Math.Clamp(request.PageSize ?? settings.DefaultPageSize, 1, settings.MaxPageSize);
 
         var query = db.Set<Commission>().AsNoTracking();
 
-        if (request.AgentId is { } agentId) query = query.Where(c => c.AgentId == agentId);
+        if (agentFilter is { } agentId) query = query.Where(c => c.AgentId == agentId);
         if (request.From is { } from) query = query.Where(c => c.CreatedAt >= from);
         if (request.To is { } to) query = query.Where(c => c.CreatedAt <= to);
 

@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using PayLink.AccountsWallet.Application.DTOs;
+using PayLink.AccountsWallet.Application.Services;
 using PayLink.AccountsWallet.Application.Settings;
 using PayLink.AccountsWallet.Domain.Entities;
 using PayLink.AccountsWallet.Domain.Exceptions;
@@ -9,11 +10,14 @@ using PayLink.Contracts.Data;
 
 namespace PayLink.AccountsWallet.Application.Queries.GetTransactionHistory;
 
-internal sealed class GetTransactionHistoryHandler(IApplicationDbContext db, IOptions<AccountsWalletSettings> options)
+internal sealed class GetTransactionHistoryHandler(
+    IApplicationDbContext db, IOptions<AccountsWalletSettings> options, AccessGuard guard)
     : IRequestHandler<GetTransactionHistoryQuery, PagedResult<TransactionDto>>
 {
     public async Task<PagedResult<TransactionDto>> Handle(GetTransactionHistoryQuery request, CancellationToken ct)
     {
+        guard.EnsureCanReadWallet(request.WalletId); // owner or staff only
+
         var settings = options.Value;
 
         var exists = await db.Set<Wallet>().AsNoTracking().AnyAsync(w => w.Id == request.WalletId, ct);

@@ -7,12 +7,12 @@ namespace PayLink.AccountsWallet.Application.Commands.TopUpWallet;
 
 /// <summary>
 /// FR-4. Moves money, so it is idempotent: the HTTP "Idempotency-Key" header is the key.
-/// <paramref name="CardToken"/> is required for Card; <paramref name="AgentId"/> for AgentCash.
+/// There is deliberately NO agent id here: for AgentCash the agent is the authenticated caller (from the token).
+/// <paramref name="CardToken"/> is required for Card.
 /// </summary>
 public sealed record TopUpWalletCommand(
     Guid WalletId,
     decimal Amount,
     TopUpMethod Method,
     string? CardToken,
-    Guid? AgentId,
     string IdempotencyKey) : IRequest<TopUpResultDto>, IIdempotentCommand;
