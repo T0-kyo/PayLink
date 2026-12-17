@@ -1,10 +1,12 @@
-using PayLink.PaymentProcessing.Domain.Fraud;
-using PayLink.PaymentProcessing.Domain;
-using PayLink.PaymentProcessing.Ports;
-using PayLink.Contracts.Payments;
 using PayLink.Contracts.Billers;
-using PayLink.Contracts.Wallet;
 using PayLink.Contracts.Fees;
+using PayLink.Shared.ValueObjects;
+using PayLink.Contracts.Payments;
+using PayLink.Contracts.Wallet;
+using PayLink.PaymentProcessing.Domain;
+using PayLink.PaymentProcessing.Domain.Fraud;
+using PayLink.PaymentProcessing.Infrastructure.Persistence;
+using PayLink.Contracts.Outbox;
 
 
 namespace PayLink.PaymentProcessing.Application;
@@ -15,32 +17,29 @@ public class PaymentOrchestrator(
     IWalletService wallet,
     IFeeCalculator fees,
     IBillerGateway biller,
-    IEventPublisher events)
+    IOutboxWriter outbox)
 {
-    public async Task<Payment> ProcessAsync(ProcessPaymentCommand command, CancellationToken ct = default)
+    public async Task<Payment> ProcessAsync(ProcessPaymentCommand command, FraudCheckContext fraudContext, CancellationToken ct = default)
     {
-        var existing = await repo.GetByIdempotencyKeyAsync(command.IdempotencyKey, ct);
-        if (existing is not null)
-            return existing;
+        var payment = new Payment(command.AccountId, command.BillerCode, command.Amount, command.CustomerReference);
 
-        var payment = new Payment(command.AccountId, command.BillerCode, command.Amount);
-
-        var fraudResult = fraudChain.Handle(command.FraudContext);
+        var fraudResult = fraudChain.Handle(fraudContext);
         if (!fraudResult.IsAllowed)
         {
             payment.MarkRejected(fraudResult.Reason ?? "Fraud check failed.");
-            await repo.SaveAsync(payment, command.IdempotencyKey, ct);
+            await repo.SaveAsync(payment, ct);
             return payment;
         }
 
         var fee = await fees.CalculateFeeAsync(command.BillerCode, command.Amount, command.AccountId, ct);
+        payment.SetFee(fee);
         var totalAmount = command.Amount + fee;
 
         var held = await wallet.HoldFundsAsync(command.AccountId, payment.Id, totalAmount, ct);
         if (!held)
         {
             payment.MarkRejected("Insufficient funds.");
-            await repo.SaveAsync(payment, command.IdempotencyKey, ct);
+            await repo.SaveAsync(payment, ct);
             return payment;
         }
 
@@ -51,39 +50,39 @@ public class PaymentOrchestrator(
             payment.Id,
             command.BillerCode,
             command.CustomerReference,
-            command.Amount,
+            new Money(command.Amount),
             ct);
 
         switch (billerResult.Outcome)
         {
             case BillerPaymentOutcome.Completed:
                 payment.MarkCompleted();
+                payment.SetBillerReference(billerResult.ExternalReference);
                 await wallet.CaptureHoldAsync(command.AccountId, payment.Id, totalAmount, ct);
-                await events.PublishCompletedAsync(
+                outbox.Enqueue(
                     new PaymentCompletedEvent(
                         payment.Id,
                         command.AccountId,
                         command.BillerCode,
                         command.Amount,
                         fee,
-                        DateTimeOffset.UtcNow),
-                    ct);
+                        DateTimeOffset.UtcNow));
                 break;
 
             case BillerPaymentOutcome.Failed:
                 var reason = billerResult.FailureReason ?? "Biller declined.";
                 payment.MarkFailed(reason);
+                payment.SetBillerReference(billerResult.ExternalReference);
                 await wallet.ReleaseHoldAsync(command.AccountId, payment.Id, totalAmount, ct);
                 payment.MarkRefunded();
-                await events.PublishFailedAsync(
+                outbox.Enqueue(
                     new PaymentFailedEvent(
                         payment.Id,
                         command.AccountId,
                         command.BillerCode,
                         command.Amount,
                         reason,
-                        DateTimeOffset.UtcNow),
-                    ct);
+                        DateTimeOffset.UtcNow));
                 break;
 
             case BillerPaymentOutcome.Unknown:
@@ -91,7 +90,7 @@ public class PaymentOrchestrator(
                 break;
         }
 
-        await repo.SaveAsync(payment, command.IdempotencyKey, ct);
+        await repo.SaveAsync(payment, ct);
         return payment;
     }
 }
