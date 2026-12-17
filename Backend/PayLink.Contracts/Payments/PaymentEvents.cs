@@ -18,3 +18,5 @@ public record PaymentFailedEvent(
     decimal Amount,
     string Reason,
     DateTimeOffset OccurredAt) : INotification;
+
+    
