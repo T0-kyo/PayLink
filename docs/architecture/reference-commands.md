@@ -113,7 +113,7 @@ app.MapYOUR_MODULE_NAMEEndpoints(); // <-- ADD THIS LINE
 ```
 
 #### C. Update the Database Context
-Open `Backend/PayLink.Host/Persistence/PayLinkDbContext.cs` to add your tables and configurations.
+Open `Backend/PayLink.Host/Presistence/PayLinkDbContext.cs` to add your tables and configurations.
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
