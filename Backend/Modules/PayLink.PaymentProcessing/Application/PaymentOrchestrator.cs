@@ -87,6 +87,13 @@ public class PaymentOrchestrator(
 
             case BillerPaymentOutcome.Unknown:
                 payment.MarkUnknown();
+                outbox.Enqueue(
+                    new PaymentUnknownEvent(
+                        payment.Id,
+                        command.AccountId,
+                        command.BillerCode,
+                        command.Amount,
+                        DateTimeOffset.UtcNow));
                 break;
         }
 
