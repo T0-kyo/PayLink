@@ -5,6 +5,7 @@ using PayLink.Contracts.Outbox;
 using PayLink.Contracts.Payments;
 using PayLink.PaymentProcessing.Domain;
 using PayLink.Shared.Exceptions;
+using PayLink.Contracts.Audit;
 
 
 namespace PayLink.PaymentProcessing.Application;
@@ -12,11 +13,13 @@ namespace PayLink.PaymentProcessing.Application;
 public record ReviewRefundCommand(
     Guid RefundRequestId,
     bool Approved,
-    string? Notes) : IRequest<RefundRequest>;
+    string? Notes,
+    Guid? ActorAccountId = null) : IRequest<RefundRequest>;
 
 public class ReviewRefundHandler(
     IApplicationDbContext db,
-    IOutboxWriter outbox)
+    IOutboxWriter outbox,
+    IAuditLogger? audit = null)
     : IRequestHandler<ReviewRefundCommand, RefundRequest>
 {
     public async Task<RefundRequest> Handle(ReviewRefundCommand request, CancellationToken ct)
@@ -35,6 +38,9 @@ public class ReviewRefundHandler(
 
             payment.MarkRefunded();
 
+            Record(AuditActions.RefundApproved, refund, request,
+                new { amount = refund.Amount.Amount, paymentId = refund.PaymentId });
+
             outbox.Enqueue(
                 new RefundApprovedEvent(
                     refund.Id,
@@ -46,9 +52,23 @@ public class ReviewRefundHandler(
         else
         {
             refund.Reject(request.Notes ?? "Rejected by support.");
+
+            Record(AuditActions.RefundRejected, refund, request,
+                new { amount = refund.Amount.Amount, paymentId = refund.PaymentId });
         }
 
         await db.SaveChangesAsync(ct);
         return refund;
     }
+
+    /// <summary>FR-25: a support decision and the money it moves are audited together.</summary>
+    private void Record(string action, RefundRequest refund, ReviewRefundCommand request, object details) =>
+        audit?.Record(new AuditRecord(
+            action,
+            AuditEntityTypes.RefundRequest,
+            refund.Id,
+            request.Notes,
+            request.ActorAccountId,
+            request.ActorAccountId is null ? AuditActorKinds.System : AuditActorKinds.Support,
+            System.Text.Json.JsonSerializer.Serialize(details)));
 }

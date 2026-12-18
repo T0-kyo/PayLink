@@ -5,6 +5,7 @@ using PayLink.BillerIntegration.Application;
 using PayLink.BillerIntegration.Configuration;
 using PayLink.BillerIntegration.Infrastructure;
 using PayLink.BillerIntegration.Infrastructure.Adapters;
+using PayLink.BillerIntegration.Infrastructure.Settlement;
 using PayLink.Contracts.Billers;
 
 
@@ -64,6 +65,8 @@ public static class BillerIntegrationModule
         services.AddScoped<ISettlementAdapter>(sp => sp.GetRequiredService<NetCoAdapter>());
 
         services.AddScoped<BillerAdapterFactory>();
+
+        services.AddScoped<ISettlementFileParser, SettlementFileParser>();
 
         services.AddScoped<BillerGateway>();
         services.AddScoped<IBillerGateway>(sp => sp.GetRequiredService<BillerGateway>());

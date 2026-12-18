@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PayLink.Contracts.Data;
 using PayLink.PaymentProcessing.Domain;
 using PayLink.Shared.Exceptions;
+using PayLink.Contracts.Audit;
 
 namespace PayLink.PaymentProcessing.Application;
 
@@ -11,7 +12,7 @@ public record RequestRefundCommand(
     Guid AccountId,
     string Reason) : IRequest<RefundRequest>;
 
-public class RequestRefundHandler(IApplicationDbContext db)
+public class RequestRefundHandler(IApplicationDbContext db, IAuditLogger? audit = null)
     : IRequestHandler<RequestRefundCommand, RefundRequest>
 {
     public async Task<RefundRequest> Handle(RequestRefundCommand request, CancellationToken ct)
@@ -35,6 +36,16 @@ public class RequestRefundHandler(IApplicationDbContext db)
         var refund = new RefundRequest(payment.Id, payment.AccountId, payment.Amount, request.Reason);
 
         await db.Set<RefundRequest>().AddAsync(refund, ct);
+
+        audit?.Record(new AuditRecord(
+            AuditActions.RefundRequested,
+            AuditEntityTypes.RefundRequest,
+            refund.Id,
+            refund.Reason,
+            refund.AccountId,
+            AuditActorKinds.Customer,
+            System.Text.Json.JsonSerializer.Serialize(new { amount = refund.Amount.Amount, paymentId = refund.PaymentId })));
+
         await db.SaveChangesAsync(ct);
 
         return refund;

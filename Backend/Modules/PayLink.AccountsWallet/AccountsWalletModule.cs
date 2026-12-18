@@ -65,6 +65,7 @@ public static class AccountsWalletModule
         services.AddScoped<IWalletService>(sp => sp.GetRequiredService<WalletService>());
         services.AddScoped<IWalletCreditService>(sp => sp.GetRequiredService<WalletService>());
         services.AddScoped<IAccountLookupService, AccountLookupService>();
+        services.AddScoped<IAccountContactService, AccountContactService>();
 
         return services;
     }

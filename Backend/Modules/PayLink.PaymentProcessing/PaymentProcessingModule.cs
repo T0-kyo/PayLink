@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using PayLink.Contracts.Payments;
+using PayLink.Contracts.Reconciliation;
 using PayLink.PaymentProcessing.Application;
 using PayLink.PaymentProcessing.Configurations;
 using PayLink.PaymentProcessing.Domain.Fraud;
@@ -43,6 +44,7 @@ public static class PaymentProcessingModule
 
         // 4. Persistence (real IWalletService & IFeeCalculator come from AccountsWallet & FeesCommissions)
         services.AddScoped<IPaymentRepository, EfPaymentRepository>();
+        services.AddScoped<IPaymentReconciliationReader, EfPaymentReconciliationReader>();
 
         // 5. Orchestrator & Callback service
         services.AddScoped<PaymentOrchestrator>();
