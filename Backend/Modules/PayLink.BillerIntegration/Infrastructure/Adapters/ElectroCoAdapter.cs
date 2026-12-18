@@ -1,6 +1,8 @@
 using System.Net;
-using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Options;
 using PayLink.BillerIntegration.Configuration;
 using PayLink.BillerIntegration.Domain.Exceptions;
 using PayLink.Contracts.Billers;
@@ -11,11 +13,14 @@ namespace PayLink.BillerIntegration.Infrastructure.Adapters;
 
 public class ElectroCoAdapter : IBillerAdapter, IInquiryAdapter, ISettlementAdapter
 {
+    private const string SignatureHeader = "X-Signature";
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly string _signingSecret;
 
-    public ElectroCoAdapter(IHttpClientFactory httpClientFactory)
+    public ElectroCoAdapter(IHttpClientFactory httpClientFactory, IOptions<BillerSettings> settings)
     {
         _httpClientFactory = httpClientFactory;
+        _signingSecret = settings.Value.ElectroCoSigningSecret;
     }
 
     public string BillerCode => "ELECTRO";
@@ -26,7 +31,11 @@ public class ElectroCoAdapter : IBillerAdapter, IInquiryAdapter, ISettlementAdap
             throw new BillerValidationException("Customer reference cannot be empty.");
 
         var client = _httpClientFactory.CreateClient(BillerClientNames.ElectroCo);
-        var response = await client.GetAsync($"/api/inquiry/{customerReference}", ct);
+        var path = $"/api/inquiry/{customerReference}";
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Add(SignatureHeader, ComputeSignature($"GET:{path}"));
+
+        var response = await client.SendAsync(request, ct);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
             throw new BillerInquiryFailedException($"Meter number '{customerReference}' was not found at ElectroCo.");
@@ -37,7 +46,8 @@ public class ElectroCoAdapter : IBillerAdapter, IInquiryAdapter, ISettlementAdap
         var json = await response.Content.ReadAsStringAsync(ct);
         using var doc = JsonDocument.Parse(json);
 
-        return new Money(doc.RootElement.GetProperty("billAmount").GetDecimal());
+        var amountPiasters = doc.RootElement.GetProperty("amount_piasters").GetInt64();
+        return new Money(amountPiasters / 100m);
     }
 
     public async Task<BillerPaymentResult> PayAsync(Guid paymentId, string customerReference, Money amount, CancellationToken ct = default)
@@ -49,18 +59,31 @@ public class ElectroCoAdapter : IBillerAdapter, IInquiryAdapter, ISettlementAdap
             throw new BillerValidationException("Amount must be greater than zero.");
 
         var client = _httpClientFactory.CreateClient(BillerClientNames.ElectroCo);
-        var payload = new { MeterNumber = customerReference, Amount = amount.Amount, Reference = paymentId.ToString() };
+        var amountPiasters = (long)Math.Round(amount.Amount * 100m, 0, MidpointRounding.AwayFromZero);
+
+        var payload = JsonSerializer.Serialize(new
+        {
+            meter_no = customerReference,
+            amount_piasters = amountPiasters,
+            reference = paymentId.ToString()
+        });
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/pay")
+        {
+            Content = new StringContent(payload, Encoding.UTF8, "application/json")
+        };
+        request.Headers.Add(SignatureHeader, ComputeSignature(payload));
 
         try
         {
-            var response = await client.PostAsJsonAsync($"/api/pay", payload, ct);
+            var response = await client.SendAsync(request, ct);
 
             if (response.IsSuccessStatusCode)
             {
                 var json = await response.Content.ReadAsStringAsync(ct);
                 using var doc = JsonDocument.Parse(json);
 
-                var transactionId = doc.RootElement.GetProperty("transactionId").GetString();
+                var transactionId = doc.RootElement.GetProperty("transaction_id").GetString();
                 return new BillerPaymentResult(BillerPaymentOutcome.Completed, transactionId);
             }
 
@@ -80,7 +103,11 @@ public class ElectroCoAdapter : IBillerAdapter, IInquiryAdapter, ISettlementAdap
     {
         var client = _httpClientFactory.CreateClient(BillerClientNames.ElectroCo);
         var dateString = date.ToString("yyyy-MM-dd");
-        var response = await client.GetAsync($"/api/settlement/{dateString}", ct);
+        var path = $"/api/settlement/{dateString}";
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Add(SignatureHeader, ComputeSignature($"GET:{path}"));
+
+        var response = await client.SendAsync(request, ct);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
             throw new BillerSettlementFailedException($"Settlement file for {dateString} was not found at ElectroCo.");
@@ -89,5 +116,12 @@ public class ElectroCoAdapter : IBillerAdapter, IInquiryAdapter, ISettlementAdap
             throw new BillerServiceUnavailableException("ElectroCo");
 
         return await response.Content.ReadAsStringAsync(ct);
+    }
+
+    private string ComputeSignature(string payload)
+    {
+        var key = Encoding.UTF8.GetBytes(_signingSecret);
+        var data = Encoding.UTF8.GetBytes(payload);
+        return Convert.ToHexStringLower(HMACSHA256.HashData(key, data));
     }
 }

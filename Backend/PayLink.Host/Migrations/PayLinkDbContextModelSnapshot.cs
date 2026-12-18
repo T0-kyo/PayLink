@@ -304,7 +304,7 @@ namespace PayLink.Host.Migrations
                         {
                             Id = new Guid("11111111-1111-1111-1111-111111111111"),
                             Active = true,
-                            ApiVersion = "v1",
+                            ApiVersion = "v2",
                             Code = "ELECTRO",
                             CreatedAt = new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             MaxAmount = 10000m,
