@@ -1,5 +1,6 @@
 using MediatR;
 using Moq;
+using PayLink.Contracts.Accounts;
 using PayLink.Contracts.Billers;
 using PayLink.Contracts.Data;
 using PayLink.Contracts.Fees;
@@ -142,7 +143,18 @@ public class ProcessPaymentHandlerTests
             biller,
             new FakeOutboxWriter());
 
-        return new ProcessPaymentHandler(orchestrator, db, catalog);
+        return new ProcessPaymentHandler(orchestrator, db, new FakeAccountLookupService(), catalog);
+    }
+
+    private sealed class FakeAccountLookupService : IAccountLookupService
+    {
+        public Task<AccountWalletSummary?> GetByIdAsync(Guid accountId, CancellationToken ct = default) =>
+            Task.FromResult<AccountWalletSummary?>(new AccountWalletSummary(
+                accountId,
+                Guid.NewGuid(),
+                "Customer",
+                IsBlocked: false,
+                IsVerified: true));
     }
 
     private sealed class FakePaymentRepository : IPaymentRepository

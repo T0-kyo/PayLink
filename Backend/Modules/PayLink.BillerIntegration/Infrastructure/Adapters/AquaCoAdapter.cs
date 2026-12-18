@@ -65,7 +65,15 @@ public class AquaCoAdapter : IBillerAdapter, IInquiryAdapter
         var xmlPayload = $"<PaymentRequest><MeterNumber>{customerReference}</MeterNumber><Amount>{amount.Amount}</Amount><Reference>{paymentId}</Reference></PaymentRequest>";
         var content = new StringContent(xmlPayload, Encoding.UTF8, "text/xml");
 
-        var response = await client.PostAsync("/api/pay", content, ct);
+        HttpResponseMessage response;
+        try
+        {
+            response = await client.PostAsync("/api/pay", content, ct);
+        }
+        catch (TaskCanceledException)
+        {
+            return new BillerPaymentResult(BillerPaymentOutcome.Unknown, FailureReason: "Request timed out.");
+        }
 
         // Return Failed Result for HTTP errors (so the Orchestrator can Refund)
         if (response.StatusCode == HttpStatusCode.NotFound)

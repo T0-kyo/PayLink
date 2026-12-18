@@ -1,8 +1,10 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using PayLink.Contracts.Audit;
 using PayLink.Contracts.Billers;
 using PayLink.Contracts.Data;
 using PayLink.Contracts.Outbox;
@@ -84,6 +86,7 @@ public class UnknownPaymentRetryService(
         var biller = scope.ServiceProvider.GetRequiredService<IBillerGateway>();
         var wallet = scope.ServiceProvider.GetRequiredService<IWalletService>();
         var outbox = scope.ServiceProvider.GetRequiredService<IOutboxWriter>();
+        var audit = scope.ServiceProvider.GetService<IAuditLogger>();
 
         var payment = await repo.GetByIdAsync(paymentId, ct);
 
@@ -111,6 +114,14 @@ public class UnknownPaymentRetryService(
                 payment.MarkCompleted();
                 payment.SetBillerReference(result.ExternalReference);
                 await wallet.CaptureHoldAsync(payment.AccountId, payment.Id, totalAmount, ct);
+                audit?.Record(new AuditRecord(
+                    AuditActions.PaymentCompleted,
+                    AuditEntityTypes.Payment,
+                    payment.Id,
+                    "Payment confirmed on Unknown retry.",
+                    payment.AccountId,
+                    AuditActorKinds.System,
+                    JsonSerializer.Serialize(new { amount = payment.Amount.Amount, fee = payment.Fee.Amount, biller = payment.BillerCode, retryCount = payment.RetryCount })));
                 outbox.Enqueue(
                     new PaymentCompletedEvent(
                         payment.Id,
@@ -127,6 +138,14 @@ public class UnknownPaymentRetryService(
                 payment.SetBillerReference(result.ExternalReference);
                 await wallet.ReleaseHoldAsync(payment.AccountId, payment.Id, totalAmount, ct);
                 payment.MarkRefunded();
+                audit?.Record(new AuditRecord(
+                    AuditActions.PaymentFailed,
+                    AuditEntityTypes.Payment,
+                    payment.Id,
+                    reason,
+                    payment.AccountId,
+                    AuditActorKinds.System,
+                    JsonSerializer.Serialize(new { amount = payment.Amount.Amount, fee = payment.Fee.Amount, biller = payment.BillerCode, retryCount = payment.RetryCount })));
                 outbox.Enqueue(
                     new PaymentFailedEvent(
                         payment.Id,

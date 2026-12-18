@@ -1,5 +1,7 @@
+using System.Text.Json;
 using MediatR;
 using Microsoft.Extensions.Logging;
+using PayLink.Contracts.Audit;
 using PayLink.Contracts.Data;
 using PayLink.Contracts.Outbox;
 using PayLink.Contracts.Fees;
@@ -22,7 +24,8 @@ internal sealed class RecordCommissionHandler(
     IOutboxWriter outbox,
     IApplicationDbContext db,
     TimeProvider clock,
-    ILogger<RecordCommissionHandler> logger) : IRequestHandler<RecordCommissionCommand>
+    ILogger<RecordCommissionHandler> logger,
+    IAuditLogger? audit = null) : IRequestHandler<RecordCommissionCommand>
 {
     public async Task Handle(RecordCommissionCommand request, CancellationToken ct)
     {
@@ -36,13 +39,29 @@ internal sealed class RecordCommissionHandler(
         var commissionAmount = calculator.Calculate(request.ServiceFee);
 
         var now = clock.GetUtcNow().UtcDateTime;
-        commissions.Add(Commission.Record(request.AgentId, request.PaymentId, request.ServiceFee, commissionAmount, now));
+        var commission = Commission.Record(request.AgentId, request.PaymentId, request.ServiceFee, commissionAmount, now);
+        commissions.Add(commission);
 
         // A promotional (0 fee) payment earns a 0 commission: keep the record, don't write a 0 ledger entry.
         if (commissionAmount.Amount > 0m)
         {
             await walletService.CreditAsync(
                 request.AgentWalletId, commissionAmount, $"commission:{request.PaymentId}", CreditType.Commission, ct);
+
+            audit?.Record(new AuditRecord(
+                AuditActions.CommissionRecorded,
+                AuditEntityTypes.Commission,
+                commission.Id,
+                "Agent commission credited to wallet.",
+                request.AgentId,
+                AuditActorKinds.System,
+                JsonSerializer.Serialize(new
+                {
+                    paymentId = request.PaymentId,
+                    agentWalletId = request.AgentWalletId,
+                    serviceFee = request.ServiceFee.Amount,
+                    commissionAmount = commissionAmount.Amount
+                })));
 
             // OUTBOX: announced in the same transaction as the commission row and the wallet credit.
             outbox.Enqueue(new CommissionRecordedEvent(

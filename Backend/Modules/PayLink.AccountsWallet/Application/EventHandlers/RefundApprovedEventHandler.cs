@@ -1,8 +1,10 @@
+using System.Text.Json;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using PayLink.AccountsWallet.Application.Ports;
 using PayLink.AccountsWallet.Domain.Enums;
 using PayLink.AccountsWallet.Domain.Exceptions;
+using PayLink.Contracts.Audit;
 using PayLink.Contracts.Data;
 using PayLink.Contracts.Payments;
 using PayLink.Shared.Exceptions;
@@ -18,7 +20,8 @@ internal sealed class RefundApprovedEventHandler(
     IWalletRepository wallets,
     IApplicationDbContext db,
     TimeProvider clock,
-    ILogger<RefundApprovedEventHandler> logger) : INotificationHandler<RefundApprovedEvent>
+    ILogger<RefundApprovedEventHandler> logger,
+    IAuditLogger? audit = null) : INotificationHandler<RefundApprovedEvent>
 {
     public async Task Handle(RefundApprovedEvent notification, CancellationToken ct)
     {
@@ -38,6 +41,14 @@ internal sealed class RefundApprovedEventHandler(
         }
 
         wallet.Credit(new Money(notification.Amount), reference, clock.GetUtcNow().UtcDateTime);
+        audit?.Record(new AuditRecord(
+            AuditActions.RefundCredited,
+            AuditEntityTypes.Wallet,
+            wallet.Id,
+            "Approved refund credited to wallet.",
+            notification.AccountId,
+            AuditActorKinds.System,
+            JsonSerializer.Serialize(new { paymentId = notification.PaymentId, refundRequestId = notification.RefundRequestId, amount = notification.Amount, reference })));
         await db.SaveChangesAsync(ct);
     }
 }

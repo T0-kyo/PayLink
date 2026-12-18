@@ -1,7 +1,10 @@
+using System.Text.Json;
 using MediatR;
+using PayLink.Contracts.Audit;
 using PayLink.Contracts.Data;
 using PayLink.Contracts.Fees;
 using PayLink.Contracts.Outbox;
+using PayLink.Contracts.Security;
 using PayLink.FeesCommissions.Application.DTOs;
 using PayLink.FeesCommissions.Application.Ports;
 using PayLink.FeesCommissions.Domain.Enums;
@@ -14,7 +17,9 @@ internal sealed class UpdateFeeRuleHandler(
     IFeeRuleRepository rules,
     IOutboxWriter outbox,
     IApplicationDbContext db,
-    TimeProvider clock) : IRequestHandler<UpdateFeeRuleCommand>
+    TimeProvider clock,
+    IAuditLogger? audit = null,
+    ICurrentUser? currentUser = null) : IRequestHandler<UpdateFeeRuleCommand>
 {
     public async Task Handle(UpdateFeeRuleCommand request, CancellationToken ct)
     {
@@ -53,6 +58,14 @@ internal sealed class UpdateFeeRuleHandler(
         if (request.IsActive) rule.Activate(now);
         else rule.Deactivate(now);
 
+        audit?.Record(new AuditRecord(
+            AuditActions.FeeRuleUpdated,
+            AuditEntityTypes.FeeRule,
+            rule.Id,
+            "Fee rule updated.",
+            currentUser?.AccountId,
+            currentUser?.Role ?? AuditActorKinds.Admin,
+            JsonSerializer.Serialize(new { rule.BillerId, rule.ServiceId, rule.BillerCode, feeType = rule.FeeType.ToString(), rule.IsActive })));
         outbox.Enqueue(new FeeRuleUpdatedEvent(
             rule.Id, rule.BillerId, rule.ServiceId, rule.BillerCode, rule.FeeType.ToString(), rule.IsActive, now));
 

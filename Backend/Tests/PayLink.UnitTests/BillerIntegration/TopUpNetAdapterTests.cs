@@ -85,7 +85,7 @@ public class TopUpNetAdapterTests
     }
 
     [Fact]
-    public async Task PayAsync_WhenTimeoutOccurs_ReturnsFailedResult()
+    public async Task PayAsync_WhenTimeoutOccurs_ReturnsUnknownResult()
     {
         // Arrange
         var mockHttp = new MockHttpMessageHandler();
@@ -103,7 +103,7 @@ public class TopUpNetAdapterTests
         var result = await adapter.PayAsync(Guid.NewGuid(), "01012345678", new Money(50.00m), cts.Token);
 
         // Assert
-        Assert.Equal(BillerPaymentOutcome.Failed, result.Outcome);
+        Assert.Equal(BillerPaymentOutcome.Unknown, result.Outcome);
         Assert.Contains("timed out", result.FailureReason, StringComparison.OrdinalIgnoreCase);
     }
 

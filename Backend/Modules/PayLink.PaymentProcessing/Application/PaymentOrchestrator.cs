@@ -36,7 +36,7 @@ public class PaymentOrchestrator(
 
         var fee = await fees.CalculateFeeAsync(command.BillerCode, command.Amount, command.AccountId, ct);
         payment.SetFee(fee);
-        var totalAmount = command.Amount + fee;
+        var totalAmount = payment.Amount.Amount + payment.Fee.Amount;
 
         var held = await wallet.HoldFundsAsync(command.AccountId, payment.Id, totalAmount, ct);
         if (!held)
