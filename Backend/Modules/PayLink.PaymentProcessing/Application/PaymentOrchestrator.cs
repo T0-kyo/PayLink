@@ -7,6 +7,8 @@ using PayLink.PaymentProcessing.Domain;
 using PayLink.PaymentProcessing.Domain.Fraud;
 using PayLink.PaymentProcessing.Infrastructure.Persistence;
 using PayLink.Contracts.Outbox;
+using System.Text.Json;
+using PayLink.Contracts.Audit;
 
 
 namespace PayLink.PaymentProcessing.Application;
@@ -17,7 +19,8 @@ public class PaymentOrchestrator(
     IWalletService wallet,
     IFeeCalculator fees,
     IBillerGateway biller,
-    IOutboxWriter outbox)
+    IOutboxWriter outbox,
+    IAuditLogger? audit = null)
 {
     public async Task<Payment> ProcessAsync(ProcessPaymentCommand command, FraudCheckContext fraudContext, CancellationToken ct = default)
     {
@@ -46,6 +49,9 @@ public class PaymentOrchestrator(
         payment.MarkFundsHeld();
         payment.MarkSentToBiller();
 
+        Record(AuditActions.FundsHeld, payment, command.AccountId,
+            details: new { amount = totalAmount, fee, biller = command.BillerCode });
+
         var billerResult = await biller.PayAsync(
             payment.Id,
             command.BillerCode,
@@ -59,6 +65,9 @@ public class PaymentOrchestrator(
                 payment.MarkCompleted();
                 payment.SetBillerReference(billerResult.ExternalReference);
                 await wallet.CaptureHoldAsync(command.AccountId, payment.Id, totalAmount, ct);
+
+                Record(AuditActions.PaymentCompleted, payment, command.AccountId,
+                    details: new { amount = command.Amount, fee, biller = command.BillerCode });
                 outbox.Enqueue(
                     new PaymentCompletedEvent(
                         payment.Id,
@@ -75,6 +84,10 @@ public class PaymentOrchestrator(
                 payment.SetBillerReference(billerResult.ExternalReference);
                 await wallet.ReleaseHoldAsync(command.AccountId, payment.Id, totalAmount, ct);
                 payment.MarkRefunded();
+
+                Record(AuditActions.PaymentFailed, payment, command.AccountId, reason,
+                    new { amount = command.Amount, fee, biller = command.BillerCode });
+
                 outbox.Enqueue(
                     new PaymentFailedEvent(
                         payment.Id,
@@ -87,6 +100,10 @@ public class PaymentOrchestrator(
 
             case BillerPaymentOutcome.Unknown:
                 payment.MarkUnknown();
+
+                Record(AuditActions.PaymentUnknown, payment, command.AccountId,
+                    "Biller did not answer in time; funds stay held.",
+                    new { amount = command.Amount, fee, biller = command.BillerCode });
                 outbox.Enqueue(
                     new PaymentUnknownEvent(
                         payment.Id,
@@ -100,4 +117,15 @@ public class PaymentOrchestrator(
         await repo.SaveAsync(payment, ct);
         return payment;
     }
+
+    /// <summary>FR-25: every money movement is written to the audit log in the same unit of work.</summary>
+    private void Record(string action, Payment payment, Guid? actorAccountId, string? reason = null, object? details = null) =>
+        audit?.Record(new AuditRecord(
+            action,
+            AuditEntityTypes.Payment,
+            payment.Id,
+            reason,
+            actorAccountId,
+            AuditActorKinds.Customer,
+            details is null ? null : JsonSerializer.Serialize(details)));
 }

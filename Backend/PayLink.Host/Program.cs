@@ -22,6 +22,9 @@ using PayLink.Notifications.Endpoints;
 using PayLink.Reconciliation;
 using PayLink.Reconciliation.Endpoints;
 
+using PayLink.Audit;
+using PayLink.Audit.Endpoints;
+
 
 DotNetEnv.Env.Load("../../.env");
 
@@ -60,6 +63,7 @@ builder.Services.AddMediatR(cfg =>
     cfg.RegisterServicesFromAssembly(typeof(BillerCatalogModule).Assembly);
     cfg.RegisterServicesFromAssembly(typeof(NotificationsModule).Assembly);
     cfg.RegisterServicesFromAssembly(typeof(ReconciliationModule).Assembly);
+    cfg.RegisterServicesFromAssembly(typeof(AuditModule).Assembly);
 
     cfg.AddOpenBehavior(typeof(IdempotencyBehavior<,>));
 });
@@ -76,6 +80,7 @@ builder.Services.AddBillerIntegration(builder.Configuration);
 builder.Services.AddBillerCatalog();
 builder.Services.AddNotifications(builder.Configuration);
 builder.Services.AddReconciliation(builder.Configuration);
+builder.Services.AddAudit();
 
 
 var app = builder.Build();
@@ -99,6 +104,7 @@ app.MapBillerIntegrationEndpoints();
 app.MapBillerCatalogEndpoints();
 app.MapNotificationsEndpoints();
 app.MapReconciliationEndpoints();
+app.MapAuditEndpoints();
 
 
 app.Run();
