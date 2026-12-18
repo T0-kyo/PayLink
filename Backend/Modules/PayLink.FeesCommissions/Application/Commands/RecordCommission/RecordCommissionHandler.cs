@@ -18,7 +18,7 @@ namespace PayLink.FeesCommissions.Application.Commands.RecordCommission;
 internal sealed class RecordCommissionHandler(
     ICommissionRepository commissions,
     CommissionCalculator calculator,
-    IWalletService walletService,
+    IWalletCreditService walletService,
     IOutboxWriter outbox,
     IApplicationDbContext db,
     TimeProvider clock,

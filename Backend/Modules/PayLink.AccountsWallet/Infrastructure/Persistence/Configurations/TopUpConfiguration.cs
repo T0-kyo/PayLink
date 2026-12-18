@@ -12,7 +12,7 @@ internal sealed class TopUpConfiguration : IEntityTypeConfiguration<TopUp>
         builder.HasKey(t => t.Id);
         builder.Property(t => t.Id).ValueGeneratedNever();
 
-        builder.Property(t => t.Amount).HasConversion(new MoneyConverter()).HasPrecision(18, 2).IsRequired();
+        builder.Property(t => t.Amount).HasConversion(new MoneyConverter()).HasPrecision(14, 2).IsRequired();
         builder.Property(t => t.Method).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(t => t.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(t => t.FailureReason).HasMaxLength(500);

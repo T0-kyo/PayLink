@@ -9,8 +9,7 @@ internal sealed class CommissionAccessPolicy(ICurrentUser user)
     /// <returns>The agent id the query must be restricted to (null = no restriction, staff only).</returns>
     public Guid? ResolveAgentFilter(Guid? requestedAgentId)
     {
-        if (!user.IsAuthenticated || user.AccountId is null)
-            throw new UnauthorizedException("Authentication is required.");
+        EnsureAuthenticated();
 
         if (user.IsInRole(PayLinkRoles.Support) || user.IsInRole(PayLinkRoles.Admin))
             return requestedAgentId;
@@ -24,5 +23,25 @@ internal sealed class CommissionAccessPolicy(ICurrentUser user)
         }
 
         throw new ForbiddenException("You are not allowed to view commissions.");
+    }
+
+    public void EnsureAuthenticated()
+    {
+        if (!user.IsAuthenticated || user.AccountId is null)
+            throw new UnauthorizedException("Authentication is required.");
+    }
+
+    public void EnsureStaff()
+    {
+        EnsureAuthenticated();
+        if (!user.IsInRole(PayLinkRoles.Support) && !user.IsInRole(PayLinkRoles.Admin))
+            throw new ForbiddenException("Only Support or Admin staff can perform this operation.");
+    }
+
+    public void EnsureAdmin()
+    {
+        EnsureAuthenticated();
+        if (!user.IsInRole(PayLinkRoles.Admin))
+            throw new ForbiddenException("Only an Admin can perform this operation.");
     }
 }

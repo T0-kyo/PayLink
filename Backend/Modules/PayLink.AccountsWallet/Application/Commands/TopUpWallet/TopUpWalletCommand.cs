@@ -15,4 +15,7 @@ public sealed record TopUpWalletCommand(
     decimal Amount,
     TopUpMethod Method,
     string? CardToken,
-    string IdempotencyKey) : IRequest<TopUpResultDto>, IIdempotentCommand;
+    string RequestKey) : IRequest<TopUpResultDto>, IIdempotentCommand
+{
+    public string IdempotencyKey => $"topup:{WalletId:N}:{RequestKey}";
+}

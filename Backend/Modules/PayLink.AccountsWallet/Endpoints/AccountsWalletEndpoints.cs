@@ -106,6 +106,8 @@ public static class AccountsWalletEndpoints
                 {
                     if (string.IsNullOrWhiteSpace(idempotencyKey))
                         throw new DomainException($"The '{IdempotencyHeader}' header is required.");
+                    if (idempotencyKey.Length > 60)
+                        throw new DomainException($"The '{IdempotencyHeader}' header must be at most 60 characters.");
 
                     var result = await sender.Send(
                         new TopUpWalletCommand(walletId, body.Amount, body.Method, body.CardToken, idempotencyKey), ct);

@@ -14,4 +14,9 @@ public sealed class FeeRuleNotFoundException : NotFoundException
         : base($"No active fee rule exists for biller {billerId}, service {serviceId}.")
     {
     }
+
+    public FeeRuleNotFoundException(string billerCode)
+        : base($"No active fee rule exists for biller '{billerCode}'.")
+    {
+    }
 }

@@ -19,6 +19,8 @@ public sealed class FeeRule : BaseEntity
     }
 
     public Guid BillerId { get; private set; }
+    /// <summary>Optional external code (e.g., ELECTRO, AQUA, TOPUP) used by Payment Processing via IFeeCalculator.</summary>
+    public string? BillerCode { get; private set; }
     /// <summary>Null = the rule applies to every service of the biller (service-specific rules win).</summary>
     public Guid? ServiceId { get; private set; }
     public FeeType FeeType { get; private set; }
@@ -36,18 +38,17 @@ public sealed class FeeRule : BaseEntity
     public DateTime? PromotionEnd { get; private set; }
 
     public bool IsActive { get; private set; }
-    public DateTime CreatedAt { get; private set; }
-    public DateTime? UpdatedAt { get; private set; }
 
     /// <summary>The fee type whose formula is evaluated (the base type for promotional rules).</summary>
     public FeeType EffectiveBaseType => FeeType == FeeType.Promotional ? BaseFeeType!.Value : FeeType;
 
-    public static FeeRule Create(Guid billerId, Guid? serviceId, FeeRuleParameters parameters, DateTime utcNow)
+    public static FeeRule Create(
+        Guid billerId, Guid? serviceId, FeeRuleParameters parameters, DateTime utcNow, string? billerCode = null)
     {
         var rule = new FeeRule
         {
-            Id = Guid.NewGuid(),
             BillerId = billerId,
+            BillerCode = NormalizeCode(billerCode),
             ServiceId = serviceId,
             IsActive = true,
             CreatedAt = utcNow
@@ -58,9 +59,11 @@ public sealed class FeeRule : BaseEntity
     }
 
     /// <summary>FR-24: edit an existing rule (all validation re-runs).</summary>
-    public void Update(FeeRuleParameters parameters, DateTime utcNow)
+    public void Update(FeeRuleParameters parameters, DateTime utcNow, string? billerCode = null)
     {
         Apply(parameters);
+        if (billerCode is not null)
+            BillerCode = NormalizeCode(billerCode);
         UpdatedAt = utcNow;
     }
 
@@ -133,4 +136,7 @@ public sealed class FeeRule : BaseEntity
         if (value is null)
             throw new DomainException($"{field} is required for this fee type.");
     }
+
+    private static string? NormalizeCode(string? billerCode)
+        => string.IsNullOrWhiteSpace(billerCode) ? null : billerCode.Trim().ToUpperInvariant();
 }

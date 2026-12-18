@@ -17,8 +17,8 @@ internal sealed class CommissionConfiguration : IEntityTypeConfiguration<Commiss
         builder.Property(c => c.PaymentId).IsRequired();
 
         var money = new MoneyConverter();
-        builder.Property(c => c.ServiceFee).HasConversion(money).HasPrecision(18, 2).IsRequired();
-        builder.Property(c => c.CommissionAmount).HasConversion(money).HasPrecision(18, 2).IsRequired();
+        builder.Property(c => c.ServiceFee).HasConversion(money).HasPrecision(14, 2).IsRequired();
+        builder.Property(c => c.CommissionAmount).HasConversion(money).HasPrecision(14, 2).IsRequired();
         builder.Property(c => c.CreatedAt).IsRequired();
 
         // One commission per payment – the database-level guarantee behind "duplicate event = no-op".

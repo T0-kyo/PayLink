@@ -1,10 +1,10 @@
 using MediatR;
+using PayLink.AccountsWallet.Application.Services;
 using PayLink.Contracts.Data;
-using PayLink.Contracts.Wallet;
 
 namespace PayLink.AccountsWallet.Application.Commands.HoldFunds;
 
-internal sealed class HoldFundsHandler(IWalletService walletService, IApplicationDbContext db)
+internal sealed class HoldFundsHandler(WalletService walletService, IApplicationDbContext db)
     : IRequestHandler<HoldFundsCommand>
 {
     public async Task Handle(HoldFundsCommand request, CancellationToken ct)

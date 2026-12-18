@@ -16,7 +16,7 @@ namespace PayLink.AccountsWallet.Application.Services;
 internal sealed class WalletService(
     IWalletRepository wallets,
     IAccountRepository accounts,
-    TimeProvider clock) : IWalletService
+    TimeProvider clock) : IWalletService, IWalletCreditService
 {
     public async Task HoldAsync(Guid walletId, Money amount, string reference, CancellationToken ct = default)
     {

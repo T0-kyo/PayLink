@@ -22,12 +22,10 @@ public sealed class LedgerEntry : BaseEntity
     public LedgerEntryType Type { get; private set; }
     public Money Amount { get; private set; }
     public string Reference { get; private set; }
-    public DateTime CreatedAt { get; private set; }
 
     internal static LedgerEntry Create(Guid walletId, LedgerEntryType type, Money amount, string reference, DateTime utcNow)
         => new()
         {
-            Id = Guid.NewGuid(),
             WalletId = walletId,
             Type = type,
             Amount = amount,

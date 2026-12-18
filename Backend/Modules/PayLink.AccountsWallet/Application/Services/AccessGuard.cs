@@ -51,6 +51,20 @@ internal sealed class AccessGuard(ICurrentUser user)
         return user.AccountId!.Value;
     }
 
+    public void EnsureStaff()
+    {
+        EnsureAuthenticated();
+        if (!IsStaff)
+            throw new ForbiddenException("Only Support or Admin staff can perform this operation.");
+    }
+
+    public void EnsureAdmin()
+    {
+        EnsureAuthenticated();
+        if (!user.IsInRole(PayLinkRoles.Admin))
+            throw new ForbiddenException("Only an Admin can perform this operation.");
+    }
+
     private void EnsureAuthenticated()
     {
         if (!user.IsAuthenticated || user.AccountId is null)

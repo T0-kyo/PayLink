@@ -19,6 +19,7 @@ public class AccountTests
         Assert.False(account.IsBlocked);
         Assert.Equal("01012345678", account.Phone);
         Assert.Equal("Sara", account.Name);
+        Assert.Equal(7, account.Id.Version);
     }
 
     [Fact]
@@ -26,10 +27,11 @@ public class AccountTests
     {
         var account = Account.Register("01012345678", "Sara", AccountType.Customer, "hash", Now);
 
-        account.UpgradeToVerified();
-        account.UpgradeToVerified();
+        account.UpgradeToVerified(Now);
+        account.UpgradeToVerified(Now.AddHours(1));
 
         Assert.Equal(VerificationLevel.Verified, account.VerificationLevel);
+        Assert.Equal(Now, account.VerifiedAt);
     }
 
     [Fact]
@@ -39,14 +41,23 @@ public class AccountTests
 
         Assert.ThrowsAny<DomainException>(() => account.Block(" "));
 
-        account.Block("Suspicious activity");
+        account.Block("Suspicious activity", Now);
         Assert.True(account.IsBlocked);
+        Assert.Equal(Now, account.BlockedAt);
         Assert.ThrowsAny<AccountBlockedException>(() => account.EnsureNotBlocked());
+        Assert.ThrowsAny<AccountBlockedException>(() => account.Block("Already blocked", Now));
 
-        account.Unblock();
+        account.Unblock(Now.AddMinutes(5));
+        account.Unblock(Now.AddMinutes(10));
         Assert.False(account.IsBlocked);
+        Assert.Null(account.BlockedAt);
+        Assert.Null(account.BlockReason);
         account.EnsureNotBlocked();
     }
+
+    [Fact]
+    public void Registration_rejects_invalid_account_type()
+        => Assert.ThrowsAny<DomainException>(() => Account.Register("01012345678", "Sara", (AccountType)99, "hash", Now));
 
     [Theory]
     [InlineData("", "Sara")]
@@ -72,5 +83,36 @@ public class WalletDomainServiceTests
 
         Assert.Equal(0m, balance.Available.Amount);
         Assert.Equal(0m, balance.Held.Amount);
+    }
+}
+
+public class TopUpTests
+{
+    [Fact]
+    public void TopUp_starts_pending_and_rejects_non_positive_amount()
+    {
+        var walletId = Guid.NewGuid();
+        Assert.ThrowsAny<DomainException>(() => TopUp.Create(walletId, M(0m), TopUpMethod.Card, null, Now));
+
+        var topUp = TopUp.Create(walletId, M(100m), TopUpMethod.Card, null, Now);
+        Assert.Equal(TopUpStatus.Pending, topUp.Status);
+        Assert.Equal($"topup:{topUp.Id}", topUp.LedgerReference);
+        Assert.Equal(7, topUp.Id.Version);
+    }
+
+    [Fact]
+    public void TopUp_lifecycle_is_final_after_Complete_or_Fail()
+    {
+        var completed = TopUp.Create(Guid.NewGuid(), M(50m), TopUpMethod.AgentCash, Guid.NewGuid(), Now);
+        completed.Complete(Now.AddSeconds(1));
+        Assert.Equal(TopUpStatus.Completed, completed.Status);
+        Assert.Equal(Now.AddSeconds(1), completed.CompletedAt);
+        Assert.ThrowsAny<DomainException>(() => completed.Fail("late", Now));
+
+        var failed = TopUp.Create(Guid.NewGuid(), M(50m), TopUpMethod.Card, null, Now);
+        failed.Fail("declined", Now.AddSeconds(2));
+        Assert.Equal(TopUpStatus.Failed, failed.Status);
+        Assert.Equal("declined", failed.FailureReason);
+        Assert.ThrowsAny<DomainException>(() => failed.Complete(Now));
     }
 }

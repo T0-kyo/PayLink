@@ -6,6 +6,7 @@ using PayLink.FeesCommissions.Application.DTOs;
 using PayLink.FeesCommissions.Application.Services;
 using PayLink.FeesCommissions.Application.Settings;
 using PayLink.FeesCommissions.Domain.Entities;
+using PayLink.Shared.Exceptions;
 
 namespace PayLink.FeesCommissions.Application.Queries.GetCommissions;
 
@@ -15,6 +16,9 @@ internal sealed class GetCommissionsHandler(
 {
     public async Task<PagedResult<CommissionDto>> Handle(GetCommissionsQuery request, CancellationToken ct)
     {
+        if (request.From is { } f && request.To is { } t && f > t)
+            throw new DomainException("'From' date cannot be after 'To' date.");
+
         // AUTHORIZATION: an agent only ever sees their OWN commissions; staff may filter by any agent.
         var agentFilter = access.ResolveAgentFilter(request.AgentId);
 

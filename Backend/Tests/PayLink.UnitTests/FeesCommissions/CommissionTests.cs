@@ -6,7 +6,9 @@ using PayLink.Shared.Exceptions;
 using PayLink.Contracts.Wallet;
 using PayLink.FeesCommissions.Application.Commands.RecordCommission;
 using PayLink.FeesCommissions.Application.EventHandlers;
+using PayLink.FeesCommissions.Application.Queries.GetCommissions;
 using PayLink.FeesCommissions.Application.Services;
+using PayLink.FeesCommissions.Domain.Entities;
 using PayLink.UnitTests.Support;
 using Xunit;
 using static PayLink.UnitTests.FeesCommissions.TestData;
@@ -89,9 +91,9 @@ public class RecordCommissionHandlerTests
         await _handler.Handle(command, default);
         await _handler.Handle(command, default);
 
-        Assert.Equal(1, _commissions.Items.Count);
-        Assert.Equal(1, _wallets.Credits.Count);
-        Assert.Equal(1, _outbox.Events.Count); // no second announcement either
+        Assert.Single(_commissions.Items);
+        Assert.Single(_wallets.Credits);
+        Assert.Single(_outbox.Events); // no second announcement either
         Assert.Equal(1, _db.SaveCount);
     }
 
@@ -101,8 +103,8 @@ public class RecordCommissionHandlerTests
         await _handler.Handle(new RecordCommissionCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), M(0m)), default);
 
         Assert.Equal(0m, _commissions.Items.Single().CommissionAmount.Amount);
-        Assert.Equal(0, _wallets.Credits.Count);
-        Assert.Equal(0, _outbox.Events.Count); // nothing was credited, so nothing to announce
+        Assert.Empty(_wallets.Credits);
+        Assert.Empty(_outbox.Events); // nothing was credited, so nothing to announce
     }
 
     [Fact]
@@ -122,13 +124,15 @@ public class PaymentCompletedEventHandlerTests
     public async Task Payment_made_at_an_agent_terminal_triggers_RecordCommission()
     {
         var (sender, spy) = SenderSpy.Create();
-        var handler = new PaymentCompletedEventHandler(sender);
+        var lookup = new FakeAccountLookupService();
         var paymentId = Guid.NewGuid();
         var agentId = Guid.NewGuid();
         var agentWalletId = Guid.NewGuid();
+        lookup.Accounts[agentId] = new PayLink.Contracts.Accounts.AccountWalletSummary(agentId, agentWalletId, PayLinkRoles.Agent, false);
+        var handler = new PaymentCompletedEventHandler(lookup, sender);
 
         await handler.Handle(
-            new PaymentCompletedEvent(paymentId, M(2.50m), agentId, agentWalletId, Now), default);
+            new PaymentCompletedEvent(paymentId, agentId, "ELECTRO", 350m, 2.50m, Now), default);
 
         var sent = Assert.IsType<RecordCommissionCommand>(spy.Sent.Single());
         Assert.Equal(paymentId, sent.PaymentId);
@@ -141,11 +145,25 @@ public class PaymentCompletedEventHandlerTests
     public async Task Payment_without_an_agent_earns_no_commission()
     {
         var (sender, spy) = SenderSpy.Create();
-        var handler = new PaymentCompletedEventHandler(sender);
+        var lookup = new FakeAccountLookupService();
+        var customerId = Guid.NewGuid();
+        lookup.Accounts[customerId] = new PayLink.Contracts.Accounts.AccountWalletSummary(customerId, Guid.NewGuid(), PayLinkRoles.Customer, false);
+        var handler = new PaymentCompletedEventHandler(lookup, sender);
 
-        await handler.Handle(new PaymentCompletedEvent(Guid.NewGuid(), M(2.50m), null, null, Now), default);
+        await handler.Handle(new PaymentCompletedEvent(Guid.NewGuid(), customerId, "ELECTRO", 350m, 2.50m, Now), default);
 
-        Assert.Equal(0, spy.Sent.Count);
+        Assert.Empty(spy.Sent);
+    }
+
+    [Fact]
+    public async Task Unknown_account_earns_no_commission()
+    {
+        var (sender, spy) = SenderSpy.Create();
+        var handler = new PaymentCompletedEventHandler(new FakeAccountLookupService(), sender);
+
+        await handler.Handle(new PaymentCompletedEvent(Guid.NewGuid(), Guid.NewGuid(), "ELECTRO", 350m, 2.50m, Now), default);
+
+        Assert.Empty(spy.Sent);
     }
 }
 
@@ -177,7 +195,7 @@ public class CommissionAccessPolicyTests
         var policy = For(FakeCurrentUser.As(role));
         var someAgent = Guid.NewGuid();
 
-        Assert.Equal(null, policy.ResolveAgentFilter(null));
+        Assert.Null(policy.ResolveAgentFilter(null));
         Assert.Equal(someAgent, policy.ResolveAgentFilter(someAgent));
     }
 
@@ -188,4 +206,36 @@ public class CommissionAccessPolicyTests
     [Fact]
     public void Anonymous_gets_401()
         => Assert.ThrowsAny<UnauthorizedException>(() => For(FakeCurrentUser.Anonymous()).ResolveAgentFilter(null));
+}
+
+public class GetCommissionsHandlerTests
+{
+    [Fact]
+    public async Task Agent_sees_only_own_commissions_and_staff_can_filter_by_agent_and_dates()
+    {
+        var agent1 = Guid.NewGuid();
+        var agent2 = Guid.NewGuid();
+        var c1 = Commission.Record(agent1, Guid.NewGuid(), M(2.50m), M(1.00m), Now);
+        var c2 = Commission.Record(agent2, Guid.NewGuid(), M(4.00m), M(1.60m), Now.AddHours(1));
+        var c3 = Commission.Record(agent1, Guid.NewGuid(), M(5.00m), M(2.00m), Now.AddHours(2));
+
+        var db = new FakeDbContext().RegisterSet(new List<Commission> { c1, c2, c3 });
+
+        var agentHandler = new GetCommissionsHandler(
+            db, Settings(), new CommissionAccessPolicy(FakeCurrentUser.As(PayLinkRoles.Agent, agent1)));
+        var agentPage = await agentHandler.Handle(new GetCommissionsQuery(null, null, null, 1, 10), default);
+        Assert.Equal(2, agentPage.TotalCount);
+        Assert.All(agentPage.Items, item => Assert.Equal(agent1, item.AgentId));
+        Assert.Equal(c3.Id, agentPage.Items[0].Id); // newest first
+
+        var staffHandler = new GetCommissionsHandler(
+            db, Settings(), new CommissionAccessPolicy(FakeCurrentUser.As(PayLinkRoles.Admin)));
+        var filtered = await staffHandler.Handle(
+            new GetCommissionsQuery(agent2, Now.AddMinutes(30), Now.AddHours(2), 1, 10), default);
+        Assert.Single(filtered.Items);
+        Assert.Equal(c2.Id, filtered.Items[0].Id);
+
+        await Assert.ThrowsAsync<DomainException>(() => staffHandler.Handle(
+            new GetCommissionsQuery(null, Now.AddHours(2), Now, 1, 10), default));
+    }
 }

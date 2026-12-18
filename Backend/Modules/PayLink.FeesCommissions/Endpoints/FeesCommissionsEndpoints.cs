@@ -6,6 +6,7 @@ using PayLink.FeesCommissions.Application.Commands.CreateFeeRule;
 using PayLink.FeesCommissions.Application.Commands.UpdateFeeRule;
 using PayLink.Contracts.Security;
 using PayLink.FeesCommissions.Application.DTOs;
+using PayLink.FeesCommissions.Application.Queries.CalculateFee;
 using PayLink.FeesCommissions.Application.Queries.GetCommissions;
 using PayLink.FeesCommissions.Application.Queries.GetFeeRules;
 
@@ -29,7 +30,7 @@ public static class FeesCommissionsEndpoints
 
         group.MapPost("/fee-rules", async (CreateFeeRuleRequest body, ISender sender, CancellationToken ct) =>
             {
-                var id = await sender.Send(new CreateFeeRuleCommand(body.BillerId, body.ServiceId, body.Rule), ct);
+                var id = await sender.Send(new CreateFeeRuleCommand(body.BillerId, body.ServiceId, body.Rule, body.BillerCode), ct);
                 return Results.Created($"/api/fees-commissions/fee-rules/{id}", new { id });
             })
             .RequireAuthorization(PayLinkPolicies.AdminOnly)
@@ -38,11 +39,17 @@ public static class FeesCommissionsEndpoints
         group.MapPut("/fee-rules/{feeRuleId:guid}",
                 async (Guid feeRuleId, UpdateFeeRuleRequest body, ISender sender, CancellationToken ct) =>
                 {
-                    await sender.Send(new UpdateFeeRuleCommand(feeRuleId, body.Rule, body.IsActive), ct);
+                    await sender.Send(new UpdateFeeRuleCommand(feeRuleId, body.Rule, body.IsActive, body.BillerCode), ct);
                     return Results.NoContent();
                 })
             .RequireAuthorization(PayLinkPolicies.AdminOnly)
             .WithSummary("FR-24: Admin edits fee values or (de)activates a rule without a redeploy.");
+
+        group.MapGet("/calculate",
+                async (string? billerCode, Guid? billerId, Guid? serviceId, decimal amount, ISender sender, CancellationToken ct) =>
+                    Results.Ok(await sender.Send(new CalculateFeeQuery(billerCode, billerId, serviceId, amount), ct)))
+            .RequireAuthorization(PayLinkPolicies.Authenticated)
+            .WithSummary("FR-8: preview service fee and total amount for a bill payment.");
 
         group.MapGet("/commissions",
                 async (Guid? agentId, DateTime? from, DateTime? to, int? page, int? pageSize, ISender sender, CancellationToken ct) =>
@@ -53,7 +60,7 @@ public static class FeesCommissionsEndpoints
         return app;
     }
 
-    public sealed record CreateFeeRuleRequest(Guid BillerId, Guid? ServiceId, FeeRuleInputDto Rule);
+    public sealed record CreateFeeRuleRequest(Guid BillerId, Guid? ServiceId, FeeRuleInputDto Rule, string? BillerCode = null);
 
-    public sealed record UpdateFeeRuleRequest(FeeRuleInputDto Rule, bool IsActive);
+    public sealed record UpdateFeeRuleRequest(FeeRuleInputDto Rule, bool IsActive, string? BillerCode = null);
 }

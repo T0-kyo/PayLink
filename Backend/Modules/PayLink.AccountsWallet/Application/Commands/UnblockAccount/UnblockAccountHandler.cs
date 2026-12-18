@@ -1,9 +1,9 @@
 using MediatR;
 using PayLink.AccountsWallet.Application.Ports;
+using PayLink.AccountsWallet.Domain.Exceptions;
 using PayLink.Contracts.Accounts;
 using PayLink.Contracts.Data;
 using PayLink.Contracts.Outbox;
-using PayLink.Shared.Exceptions;
 
 namespace PayLink.AccountsWallet.Application.Commands.UnblockAccount;
 
@@ -14,13 +14,14 @@ internal sealed class UnblockAccountHandler(
     public async Task Handle(UnblockAccountCommand request, CancellationToken ct)
     {
         var account = await accounts.GetByIdAsync(request.AccountId, ct)
-                      ?? throw new NotFoundException($"Account {request.AccountId} was not found.");
+                      ?? throw new AccountNotFoundException(request.AccountId);
 
+        var now = clock.GetUtcNow().UtcDateTime;
         var wasBlocked = account.IsBlocked;
-        account.Unblock();
+        account.Unblock(now);
 
         if (wasBlocked)
-            outbox.Enqueue(new AccountUnblockedEvent(account.Id, account.Phone, clock.GetUtcNow().UtcDateTime));
+            outbox.Enqueue(new AccountUnblockedEvent(account.Id, account.Phone, now));
 
         await db.SaveChangesAsync(ct);
     }

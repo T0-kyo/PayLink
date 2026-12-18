@@ -30,7 +30,6 @@ public sealed class Wallet : BaseEntity
 
     public Guid AccountId { get; private set; }
     public string Currency { get; private set; }
-    public DateTime CreatedAt { get; private set; }
 
     /// <summary>Concurrency token – bumped on every ledger append so EF issues a guarded UPDATE.</summary>
     public long Version { get; private set; }
@@ -50,7 +49,6 @@ public sealed class Wallet : BaseEntity
 
         return new Wallet
         {
-            Id = Guid.NewGuid(),
             AccountId = accountId,
             Currency = currency.Trim().ToUpperInvariant(),
             CreatedAt = utcNow
@@ -145,6 +143,7 @@ public sealed class Wallet : BaseEntity
         var entry = LedgerEntry.Create(Id, type, amount, reference, utcNow);
         _entries.Add(entry);
         Version++;
+        UpdatedAt = utcNow;
         return entry;
     }
 }

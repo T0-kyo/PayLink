@@ -21,7 +21,6 @@ public sealed class TopUp : BaseEntity
     /// <summary>Set only for <see cref="TopUpMethod.AgentCash"/>: the agent who took the cash.</summary>
     public Guid? AgentId { get; private set; }
     public string? FailureReason { get; private set; }
-    public DateTime CreatedAt { get; private set; }
     public DateTime? CompletedAt { get; private set; }
 
     /// <summary>Reference written on the ledger entry that credits this top-up.</summary>
@@ -34,7 +33,6 @@ public sealed class TopUp : BaseEntity
 
         return new TopUp
         {
-            Id = Guid.NewGuid(),
             WalletId = walletId,
             Amount = amount,
             Method = method,
@@ -49,6 +47,7 @@ public sealed class TopUp : BaseEntity
         EnsurePending();
         Status = TopUpStatus.Completed;
         CompletedAt = utcNow;
+        UpdatedAt = utcNow;
     }
 
     public void Fail(string reason, DateTime utcNow)
@@ -57,6 +56,7 @@ public sealed class TopUp : BaseEntity
         Status = TopUpStatus.Failed;
         FailureReason = reason;
         CompletedAt = utcNow;
+        UpdatedAt = utcNow;
     }
 
     private void EnsurePending()

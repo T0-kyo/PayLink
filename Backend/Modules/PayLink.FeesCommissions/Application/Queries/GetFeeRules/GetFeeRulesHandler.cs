@@ -24,10 +24,21 @@ internal sealed class GetFeeRulesHandler(IApplicationDbContext db)
             .ThenBy(r => r.CreatedAt)
             .Select(r => new
             {
-                r.Id, r.BillerId, r.ServiceId, r.FeeType, r.BaseFeeType,
-                r.FixedAmount, r.Percentage, r.MinimumFee,
-                r.TierThreshold, r.TierBelowFee, r.TierAboveFee,
-                r.PromotionStart, r.PromotionEnd, r.IsActive
+                r.Id,
+                r.BillerId,
+                r.BillerCode,
+                r.ServiceId,
+                r.FeeType,
+                r.BaseFeeType,
+                r.FixedAmount,
+                r.Percentage,
+                r.MinimumFee,
+                r.TierThreshold,
+                r.TierBelowFee,
+                r.TierAboveFee,
+                r.PromotionStart,
+                r.PromotionEnd,
+                r.IsActive
             })
             .ToListAsync(ct);
 
@@ -36,7 +47,7 @@ internal sealed class GetFeeRulesHandler(IApplicationDbContext db)
                 r.Id, r.BillerId, r.ServiceId, r.FeeType, r.BaseFeeType,
                 r.FixedAmount?.Amount, r.Percentage, r.MinimumFee?.Amount,
                 r.TierThreshold?.Amount, r.TierBelowFee?.Amount, r.TierAboveFee?.Amount,
-                r.PromotionStart, r.PromotionEnd, r.IsActive))
+                r.PromotionStart, r.PromotionEnd, r.IsActive, r.BillerCode))
             .ToList();
     }
 }

@@ -1,10 +1,10 @@
 using MediatR;
+using PayLink.AccountsWallet.Application.Services;
 using PayLink.Contracts.Data;
-using PayLink.Contracts.Wallet;
 
 namespace PayLink.AccountsWallet.Application.Commands.ReleaseFunds;
 
-internal sealed class ReleaseFundsHandler(IWalletService walletService, IApplicationDbContext db)
+internal sealed class ReleaseFundsHandler(WalletService walletService, IApplicationDbContext db)
     : IRequestHandler<ReleaseFundsCommand>
 {
     public async Task Handle(ReleaseFundsCommand request, CancellationToken ct)

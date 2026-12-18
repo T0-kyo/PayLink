@@ -1,10 +1,10 @@
 using MediatR;
+using PayLink.AccountsWallet.Application.Services;
 using PayLink.Contracts.Data;
-using PayLink.Contracts.Wallet;
 
 namespace PayLink.AccountsWallet.Application.Commands.DebitWallet;
 
-internal sealed class DebitWalletHandler(IWalletService walletService, IApplicationDbContext db)
+internal sealed class DebitWalletHandler(WalletService walletService, IApplicationDbContext db)
     : IRequestHandler<DebitWalletCommand>
 {
     public async Task Handle(DebitWalletCommand request, CancellationToken ct)

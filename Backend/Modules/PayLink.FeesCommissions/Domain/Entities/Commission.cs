@@ -18,7 +18,6 @@ public sealed class Commission : BaseEntity
     public Guid PaymentId { get; private set; }
     public Money ServiceFee { get; private set; }
     public Money CommissionAmount { get; private set; }
-    public DateTime CreatedAt { get; private set; }
 
     public static Commission Record(
         Guid agentId, Guid paymentId, Money serviceFee, Money commissionAmount, DateTime utcNow)
@@ -28,7 +27,6 @@ public sealed class Commission : BaseEntity
 
         return new Commission
         {
-            Id = Guid.NewGuid(),
             AgentId = agentId,
             PaymentId = paymentId,
             ServiceFee = serviceFee,

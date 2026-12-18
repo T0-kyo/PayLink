@@ -17,8 +17,9 @@ internal sealed class BlockAccountHandler(
         var account = await accounts.GetByIdAsync(request.AccountId, ct)
                       ?? throw new AccountNotFoundException(request.AccountId);
 
-        account.Block(request.Reason);
-        outbox.Enqueue(new AccountBlockedEvent(account.Id, account.Phone, request.Reason, clock.GetUtcNow().UtcDateTime));
+        var now = clock.GetUtcNow().UtcDateTime;
+        account.Block(request.Reason, now);
+        outbox.Enqueue(new AccountBlockedEvent(account.Id, account.Phone, request.Reason, now));
 
         await db.SaveChangesAsync(ct);
     }

@@ -17,4 +17,5 @@ public sealed record FeeRuleDto(
     decimal? TierAboveFee,
     DateTime? PromotionStart,
     DateTime? PromotionEnd,
-    bool IsActive);
+    bool IsActive,
+    string? BillerCode = null);

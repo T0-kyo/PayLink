@@ -17,9 +17,12 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
         builder.Property(a => a.PasswordHash).HasMaxLength(256).IsRequired();
         builder.Property(a => a.Type).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(a => a.VerificationLevel).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(a => a.VerifiedAt);
         builder.Property(a => a.IsBlocked).IsRequired();
         builder.Property(a => a.BlockReason).HasMaxLength(500);
+        builder.Property(a => a.BlockedAt);
         builder.Property(a => a.CreatedAt).IsRequired();
+        builder.Property(a => a.UpdatedAt);
 
         builder.HasIndex(a => a.Phone).IsUnique(); // race-proof duplicate-registration guard
     }

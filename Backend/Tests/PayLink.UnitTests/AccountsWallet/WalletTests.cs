@@ -32,7 +32,7 @@ public class WalletTests
         var wallet = FundedWallet(500m);
 
         Assert.Equal(500m, wallet.Available.Amount);
-        Assert.Equal(1, wallet.Entries.Count);
+        Assert.Single(wallet.Entries);
         Assert.Equal(LedgerEntryType.Credit, wallet.Entries.Single().Type);
     }
 
@@ -81,7 +81,7 @@ public class WalletTests
 
         Assert.Equal(100m, wallet.Available.Amount);
         Assert.Equal(0m, wallet.Held.Amount);
-        Assert.Equal(1, wallet.Entries.Count);
+        Assert.Single(wallet.Entries);
         Assert.Equal(versionBefore, wallet.Version);
     }
 

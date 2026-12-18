@@ -13,7 +13,7 @@ internal sealed class LedgerEntryConfiguration : IEntityTypeConfiguration<Ledger
         builder.Property(e => e.Id).ValueGeneratedNever();
 
         builder.Property(e => e.Type).HasConversion<string>().HasMaxLength(20).IsRequired();
-        builder.Property(e => e.Amount).HasConversion(new MoneyConverter()).HasPrecision(18, 2).IsRequired();
+        builder.Property(e => e.Amount).HasConversion(new MoneyConverter()).HasPrecision(14, 2).IsRequired();
         builder.Property(e => e.Reference).HasMaxLength(200).IsRequired();
         builder.Property(e => e.CreatedAt).IsRequired();
 
