@@ -334,8 +334,7 @@ Module boundaries, table ownership and the rules a pull request must respect are
 | [`docs/changes/electroco-v2.md`](docs/changes/electroco-v2.md) | ElectroCo API v2 change request and the exact files it touched |
 | [`Mocks/README.md`](Mocks/README.md) | Mock biller contracts and the failure triggers for the hard cases |
 
-> **TODO (team):** add the demo video link and the final report PDF location here before submitting,
-> and fill in the roles table below.
+> **Video Link: https://drive.google.com/drive/folders/1Umo-H5DHZZhgYFnt-TOMQTBEl5dcHDt8?usp=sharing
 
 ---
 
