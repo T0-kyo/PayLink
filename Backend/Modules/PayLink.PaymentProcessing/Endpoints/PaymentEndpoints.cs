@@ -15,6 +15,11 @@ public record CreatePaymentRequest(
     bool IsAccountBlocked = false,
     bool IsVerified = true);
 
+public record InquireBillRequest(
+    Guid AccountId,
+    string BillerCode,
+    string CustomerReference);
+
 public record SubmitRefundRequest(Guid AccountId, string Reason);
 public record ReviewRefundRequest(bool Approved, string? Notes);
 
@@ -22,6 +27,24 @@ public static class PaymentEndpoints
 {
     public static IEndpointRouteBuilder MapPaymentProcessingEndpoints(this IEndpointRouteBuilder app)
     {
+        app.MapPost("/api/payments/inquiry", async (
+            [FromBody] InquireBillRequest request,
+            IMediator mediator,
+            CancellationToken ct) =>
+        {
+            var result = await mediator.Send(
+                new InquireBillQuery(request.AccountId, request.BillerCode, request.CustomerReference),
+                ct);
+
+            return Results.Ok(new
+            {
+                billAmount = result.BillAmount.Amount,
+                fee = result.Fee.Amount,
+                total = result.Total.Amount
+            });
+        })
+        .WithName("InquireBill");
+
         app.MapPost("/api/payments", async (
             [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
             [FromBody] CreatePaymentRequest request,
@@ -40,17 +63,9 @@ public static class PaymentEndpoints
                 IsAccountBlocked: request.IsAccountBlocked,
                 IsVerified: request.IsVerified);
 
-            var payment = await mediator.Send(command, ct);
+            var result = await mediator.Send(command, ct);
 
-            return Results.Ok(new
-            {
-                payment.Id,
-                payment.AccountId,
-                payment.BillerCode,
-                Amount = payment.Amount.Amount,
-                Status = payment.Status.ToString(),
-                payment.FailureReason
-            });
+            return Results.Ok(result);
         })
         .WithName("ProcessPayment");
 

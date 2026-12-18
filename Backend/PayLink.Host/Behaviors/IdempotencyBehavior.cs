@@ -35,6 +35,9 @@ public class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior<TReque
         var existingRecord = await _dbContext.IdempotencyRecords
             .FirstOrDefaultAsync(x => x.Key == idempotentCommand.IdempotencyKey, cancellationToken);
 
+        IdempotencyRecord ownedRecord;
+        DateTime ownedCreatedAt;
+
         if (existingRecord != null)
         {
             if (existingRecord.BodyHash != bodyHash)
@@ -49,18 +52,26 @@ public class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior<TReque
 
             if (existingRecord.Status == IdempotencyStatus.Started && timeSinceCreated >= TimeSpan.FromMinutes(_settings.StaleProcessingMinutes))
             {
-                existingRecord.CreatedAt = DateTime.UtcNow;
+                ownedCreatedAt = DateTime.UtcNow;
+                existingRecord.CreatedAt = ownedCreatedAt;
                 _dbContext.IdempotencyRecords.Update(existingRecord);
                 await _dbContext.SaveChangesAsync(cancellationToken);
+                ownedRecord = existingRecord;
+            }
+            else
+            {
+                throw new ConflictException("Idempotency key cannot be reused in its current state.");
             }
         }
         else
         {
+            ownedCreatedAt = DateTime.UtcNow;
             var newRecord = new IdempotencyRecord
             {
                 Key = idempotentCommand.IdempotencyKey,
                 BodyHash = bodyHash,
                 Status = IdempotencyStatus.Started,
+                CreatedAt = ownedCreatedAt
             };
 
             _dbContext.IdempotencyRecords.Add(newRecord);
@@ -73,18 +84,62 @@ public class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior<TReque
             {
                 throw new ConflictException("A duplicate request was detected. Please wait.");
             }
+
+            ownedRecord = newRecord;
         }
 
-        var response = await next();
+        TResponse response;
+        try
+        {
+            response = await next();
+        }
+        catch (BaseException)
+        {
+            await RemoveOwnedStartedRecordAsync(ownedRecord.Id, idempotentCommand.IdempotencyKey, bodyHash, ownedCreatedAt);
+            throw;
+        }
 
-        existingRecord ??= await _dbContext.IdempotencyRecords.FirstAsync(x => x.Key == idempotentCommand.IdempotencyKey, cancellationToken);
+        var recordToComplete = await _dbContext.IdempotencyRecords
+            .FirstAsync(x => x.Id == ownedRecord.Id, cancellationToken);
 
-        existingRecord.Status = IdempotencyStatus.Completed;
-        existingRecord.ResponseBody = JsonSerializer.Serialize(response);
+        recordToComplete.Status = IdempotencyStatus.Completed;
+        recordToComplete.ResponseBody = JsonSerializer.Serialize(response);
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         return response;
+    }
+
+    private async Task RemoveOwnedStartedRecordAsync(Guid recordId, string key, string bodyHash, DateTime ownedCreatedAt)
+    {
+        if (_dbContext.Database.IsRelational())
+        {
+            await _dbContext.IdempotencyRecords
+                .Where(x => x.Id == recordId
+                         && x.Key == key
+                         && x.BodyHash == bodyHash
+                         && x.Status == IdempotencyStatus.Started
+                         && x.CreatedAt == ownedCreatedAt)
+                .ExecuteDeleteAsync(CancellationToken.None);
+            return;
+        }
+
+        _dbContext.ChangeTracker.Clear();
+
+        var recordToRemove = await _dbContext.IdempotencyRecords
+            .FirstOrDefaultAsync(
+                x => x.Id == recordId
+                  && x.Key == key
+                  && x.BodyHash == bodyHash
+                  && x.Status == IdempotencyStatus.Started
+                  && x.CreatedAt == ownedCreatedAt,
+                CancellationToken.None);
+
+        if (recordToRemove != null)
+        {
+            _dbContext.IdempotencyRecords.Remove(recordToRemove);
+            await _dbContext.SaveChangesAsync(CancellationToken.None);
+        }
     }
 
     private static string ComputeSha256Hash(string rawData)
