@@ -289,3 +289,29 @@ It is vital that all amounts are correctly accounted for, so all wallet and othe
 | **9** | **Idempotency Key Scope & Payload Mismatch (`FR-10`):** Is the key scoped per customer, and what happens if the same key is sent with a different amount/meter? | (A) Scoped per account; return `HTTP 409 Conflict` if request payload differs from original<br>(B) Globally unique key | **Option A:** Idempotency keys are scoped per payer account (`account_id + idempotency_key`). Reusing a key with an identical payload returns the original response; reusing it with a modified payload returns `HTTP 409 Conflict`. | Payment Processing, API Contract |
 | **10** | **Blocked Account Scope (`FR-21`):** When an account is blocked, can in-flight `SentToBiller` callbacks/retries and wallet top-ups still complete? | (A) Block only new payment initiations; allow in-flight callbacks/reconciliation to settle<br>(B) Freeze all wallet activity | **Option A:** Blocking an account rejects all new payment initiations and wallet top-ups, while allowing already in-flight `SentToBiller`/`Unknown` payments to settle via callbacks, retries, or reconciliation so funds are not stranded. | Accounts & Wallet, Payment Processing |
 | **11** | **NetCo Batch Integration Scope (`FR-15`):** Since NetCo is marked optional in `FR-15`, is it included in Phase 2 implementation? | (A) Implement ElectroCo, AquaCo, and TopUpNet; model NetCo in catalog/docs as future extension<br>(B) Implement all four | **Option A:** Core implementation targets the three live billers (ElectroCo, AquaCo, TopUpNet), while NetCo is modeled in the Biller Catalog and adapter architecture to demonstrate zero-core-change extensibility. | Biller Catalog, Biller Integration |
+
+---
+
+## 6. Section 2.7 Hard Cases: Where Each One Lives
+
+The brief's own list of eight hard cases is not reproduced in this repository, so the table below
+records the eight cases as they are implemented and referenced by the code, the sequence diagrams and
+the tests. **Numbering caveat:** the repository has two numbering systems. `NFR-1` calls concurrency
+case #1 and idempotency case #2, while `Sequence1-Diagram.puml` calls the duplicate-key case #1 and the
+biller timeout case #2. This table follows the sequence diagrams and the code comments. Check it against
+the brief before quoting a number in the discussion.
+
+| # | Hard case | Implementation | Automated coverage |
+| :--- | :--- | :--- | :--- |
+| 1 | Duplicate request with the same idempotency key | `IdempotencyBehavior` replays the stored response; unique key per account | `PaymentProcessing/IdempotencyBehaviorTests` (replay, mismatch, in-flight) |
+| 2 | Biller does not answer within 10 s | Adapter maps a timeout to `Unknown`, funds stay held, `Payment.MarkUnknown` schedules 1/5/15 minute re-queries | `BillerIntegration/ElectroCoAdapterTests`, `AquaCoAdapterTests`, `NetCoAdapterTests`, `TopUpNetAdapterTests`, `PaymentStateMachineTests` |
+| 3 | Biller refuses the payment | Adapter maps the refusal to `Failed`, orchestrator releases the hold and marks the payment `Refunded` | `PaymentProcessing/PaymentOrchestratorTests`, adapter tests |
+| 4 | Two payments race on one wallet | `Wallet.Version` optimistic token, `EfPaymentRepository` translates the conflict to a retryable 409 | `PaymentProcessing/PaymentRepositoryConcurrencyTests`, `AccountsWallet/WalletTests` |
+| 5 | Notification provider is down | Delivery worker retries `Notifications:MaxRetries` times, then `Undelivered`; the payment is untouched | `Notifications/NotificationPipelineTests` (SMS, email and push outages) |
+| 6 | Duplicate biller callback | `IdempotencyBehavior` on the callback `EventId`; the TopUpNet mock sends the callback twice on purpose | `BillerIntegration/ProcessBillerCallbackHandlerTests` |
+| 7 | Settlement file disagrees with PayLink | `ReconciliationService` flags `StatusMismatch` and never finalizes automatically | `Reconciliation/ReconciliationServiceTests` (hard case 7 section) |
+| 8 | Adding a biller, or a biller's API version change | Module boundary plus adapter factory; the ElectroCo v2 change touched only the integration layer | `BillerIntegration/BillerFactoryTests`, and `docs/changes/electroco-v2.md` |
+
+Every case above is covered by unit tests. There is no integration-test project coverage yet: the
+integration project holds a single placeholder test, so the end-to-end evidence for cases 1, 2 and 5 is
+still manual.

@@ -70,7 +70,10 @@ modular monolith for now, but neither is wired into the payment code path synchr
 flow only ever writes an outbox row.
 
 Reconciliation's nightly run is scheduled by its own `BackgroundService` and is idempotent per
-`(BillerCode, BusinessDate)`, so a restart cannot double-post a settlement file. Payments in `Unknown`
+`(BillerCode, BusinessDate)`, so a restart cannot double-post a settlement file. A run that fails -
+because the file could not be fetched, could not be parsed, or had no data rows at all - updates the
+existing failed row for that biller and day rather than inserting a second one, so the unique index
+keeps holding across retries. Payments in `Unknown`
 are finalized only through `IPaymentCallbackService`, which keeps the payment state machine as the single
 authority on transitions.
 

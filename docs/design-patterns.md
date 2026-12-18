@@ -9,13 +9,13 @@ The assignment requires the implementation and critique of at least 5 different 
 | 1 | **State** | `Modules/PayLink.PaymentProcessing/Domain/States/` | Enforces the strict payment lifecycle and prevents invalid transitions. |
 | 2 | **Chain of Responsibility** | `Modules/PayLink.PaymentProcessing/Domain/Fraud/` | Executes fraud checks sequentially (Blocked -> Velocity -> Limit) with short-circuiting. |
 | 3 | **Adapter & Factory** | `Modules/PayLink.BillerIntegration/Infrastructure/Adapters/` | Hides different external protocols and dynamically instantiates the correct integration. |
-| 4 | **Observer** | `Host/BackgroundServices/OutboxBackgroundService.cs` | Decouples modules by broadcasting domain events to multiple subscribers via MediatR. |
+| 4 | **Observer** | `Backend/PayLink.Host/BackgroundServices/OutboxBackgroundService.cs` | Decouples modules by broadcasting domain events to multiple subscribers via MediatR. |
 | 5 | **Command & Mediator** | `Modules/*/Application/Commands/` | Encapsulates write requests as objects (Command) and routes them to their specific Handler (Mediator). |
-| *6* | *Strategy* | *`Modules/PayLink.Fees/Application/Strategies/`* | *Calculates dynamic service fees (Fixed, Percentage, Tiered) based on biller rules.* |
+| *6* | *Strategy* | *`Modules/PayLink.FeesCommissions/Application/Services/FeeCalculator.cs`* | *Calculates dynamic service fees (Fixed, Percentage, Tiered) based on biller rules.* |
 | *7* | *Repository* | *`Modules/*/Infrastructure/Persistence/`* | *Abstracts EF Core database queries behind an interface.* |
-| *8* | *Unit of Work* | *`Host/Persistence/PayLinkDbContext.cs`* | *Ensures atomic transactions across multiple tables/modules.* |
-| *9* | *Options* | *`Host/Configuration/`* | *Binds `appsettings.json` to strongly-typed settings objects.* |
-| *10* | *Pipeline Behavior (Decorator)* | *`Host/Behaviors/IdempotencyBehavior.cs`* | *Wraps MediatR requests to handle cross-cutting concerns (Idempotency).* |
+| *8* | *Unit of Work* | *`Backend/PayLink.Host/Presistence/PayLinkDbContext.cs`* | *Ensures atomic transactions across multiple tables/modules.* |
+| *9* | *Options* | *`PayLink.Host/Configurations/` and each module's `Configurations/`* | *Binds `appsettings.json` to strongly-typed settings objects.* |
+| *10* | *Pipeline Behavior (Decorator)* | *`Backend/PayLink.Host/Behaviors/IdempotencyBehavior.cs`* | *Wraps MediatR requests to handle cross-cutting concerns (Idempotency).* |
 
 *(Note: Patterns 1-5 are documented in detail below as required by the rubric. Patterns 6-10 are listed as additional architectural strengths).*
 
