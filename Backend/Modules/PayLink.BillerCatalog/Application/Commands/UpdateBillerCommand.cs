@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PayLink.BillerCatalog.Application.Mapping;
 using PayLink.BillerCatalog.Domain;
 using PayLink.BillerCatalog.Domain.Exceptions;
+using PayLink.Contracts.Audit;
 using PayLink.Contracts.Billers;
 using PayLink.Contracts.Data;
 using PayLink.Contracts.Outbox;
@@ -19,9 +20,11 @@ public record UpdateBillerCommand(
     string RequiredFieldsJson,
     bool SupportsInquiry,
     bool SupportsReconciliation,
-    string ApiVersion) : IRequest<BillerInfo>;
+    string ApiVersion,
+    string? ActorReason = null,
+    Guid? ActorAccountId = null) : IRequest<BillerInfo>;
 
-public class UpdateBillerCommandHandler(IApplicationDbContext db, IOutboxWriter outbox)
+public class UpdateBillerCommandHandler(IApplicationDbContext db, IOutboxWriter outbox, IAuditLogger? audit = null)
     : IRequestHandler<UpdateBillerCommand, BillerInfo>
 {
     public async Task<BillerInfo> Handle(UpdateBillerCommand request, CancellationToken ct)
@@ -38,6 +41,15 @@ public class UpdateBillerCommandHandler(IApplicationDbContext db, IOutboxWriter 
             request.SupportsInquiry,
             request.SupportsReconciliation,
             request.ApiVersion);
+
+        audit?.Record(new AuditRecord(
+            AuditActions.BillerUpdated,
+            AuditEntityTypes.Biller,
+            biller.Id,
+            request.ActorReason,
+            request.ActorAccountId,
+            request.ActorAccountId is null ? AuditActorKinds.System : AuditActorKinds.Admin,
+            System.Text.Json.JsonSerializer.Serialize(new { code = biller.Code, name = biller.Name })));
 
         outbox.Enqueue(
             new BillerChangedEvent("Updated", biller.Id, biller.Code, DateTimeOffset.UtcNow));
