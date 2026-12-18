@@ -22,6 +22,118 @@ namespace PayLink.Host.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("PayLink.BillerCatalog.Domain.Biller", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ApiVersion")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("MaxAmount")
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<decimal>("MinAmount")
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("RequiredFieldsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<bool>("SupportsInquiry")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("SupportsReconciliation")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("billers", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-111111111111"),
+                            Active = true,
+                            ApiVersion = "v1",
+                            Code = "ELECTRO",
+                            CreatedAt = new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            MaxAmount = 10000m,
+                            MinAmount = 5m,
+                            Name = "Electricity",
+                            RequiredFieldsJson = "[{\"name\":\"meterNumber\",\"label\":\"Meter Number\",\"required\":true}]",
+                            SupportsInquiry = true,
+                            SupportsReconciliation = true
+                        },
+                        new
+                        {
+                            Id = new Guid("22222222-2222-2222-2222-222222222222"),
+                            Active = true,
+                            ApiVersion = "v1",
+                            Code = "AQUA",
+                            CreatedAt = new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            MaxAmount = 10000m,
+                            MinAmount = 5m,
+                            Name = "Water",
+                            RequiredFieldsJson = "[{\"name\":\"meterNumber\",\"label\":\"Meter Number\",\"required\":true}]",
+                            SupportsInquiry = true,
+                            SupportsReconciliation = false
+                        },
+                        new
+                        {
+                            Id = new Guid("33333333-3333-3333-3333-333333333333"),
+                            Active = true,
+                            ApiVersion = "v1",
+                            Code = "TOPUP",
+                            CreatedAt = new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            MaxAmount = 10000m,
+                            MinAmount = 5m,
+                            Name = "Mobile top-up",
+                            RequiredFieldsJson = "[{\"name\":\"phoneNumber\",\"label\":\"Phone Number\",\"required\":true}]",
+                            SupportsInquiry = false,
+                            SupportsReconciliation = false
+                        },
+                        new
+                        {
+                            Id = new Guid("44444444-4444-4444-4444-444444444444"),
+                            Active = true,
+                            ApiVersion = "v1",
+                            Code = "NETCO",
+                            CreatedAt = new DateTime(2026, 12, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            MaxAmount = 10000m,
+                            MinAmount = 5m,
+                            Name = "Internet",
+                            RequiredFieldsJson = "[{\"name\":\"accountNumber\",\"label\":\"Account Number\",\"required\":true}]",
+                            SupportsInquiry = false,
+                            SupportsReconciliation = true
+                        });
+                });
+
             modelBuilder.Entity("PayLink.Host.Persistence.IdempotencyRecord", b =>
                 {
                     b.Property<Guid>("Id")

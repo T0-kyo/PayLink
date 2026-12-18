@@ -13,6 +13,9 @@ using PayLink.PaymentProcessing.Endpoints;
 using PayLink.BillerIntegration;
 using PayLink.BillerIntegration.Endpoints;
 
+using PayLink.BillerCatalog;
+using PayLink.BillerCatalog.Endpoints;
+
 
 DotNetEnv.Env.Load("../../.env");
 
@@ -48,6 +51,7 @@ builder.Services.AddMediatR(cfg =>
 {
     cfg.RegisterServicesFromAssembly(typeof(PaymentProcessingModule).Assembly);
     cfg.RegisterServicesFromAssembly(typeof(BillerIntegrationModule).Assembly);
+    cfg.RegisterServicesFromAssembly(typeof(BillerCatalogModule).Assembly);
 
     cfg.AddOpenBehavior(typeof(IdempotencyBehavior<,>));
 });
@@ -61,6 +65,7 @@ builder.Services.AddScoped<IOutboxWriter, OutboxWriter>();
 
 builder.Services.AddPaymentProcessing();
 builder.Services.AddBillerIntegration(builder.Configuration);
+builder.Services.AddBillerCatalog();
 
 
 var app = builder.Build();
@@ -81,6 +86,7 @@ app.MapGet("/", () => Results.Ok(new { service = "paylink-core", status = "runni
 
 app.MapPaymentProcessingEndpoints();
 app.MapBillerIntegrationEndpoints();
+app.MapBillerCatalogEndpoints();
 
 
 app.Run();

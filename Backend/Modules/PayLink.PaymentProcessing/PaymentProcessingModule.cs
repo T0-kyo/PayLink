@@ -18,10 +18,6 @@ public static class PaymentProcessingModule
 {
     public static IServiceCollection AddPaymentProcessing(this IServiceCollection services)
     {
-        // 1. Register MediatR Handlers in this assembly
-        services.AddMediatR(cfg =>
-            cfg.RegisterServicesFromAssembly(typeof(PaymentProcessingModule).Assembly));
-
         // 2. Bind FraudSettings from appsettings.json ("FraudSettings" section)
         services.AddOptions<FraudSettings>()
             .BindConfiguration(FraudSettings.SectionName);
