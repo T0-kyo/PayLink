@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using PayLink.Contracts.Billers;
 using PayLink.Contracts.Fees;
 using PayLink.Contracts.Payments;
+using PayLink.Contracts.Reconciliation;
 using PayLink.Contracts.Wallet;
 using PayLink.PaymentProcessing.Application;
 using PayLink.PaymentProcessing.Configurations;
@@ -49,6 +50,7 @@ public static class PaymentProcessingModule
 
         // 5. Persistence & Stubs
         services.AddScoped<IPaymentRepository, EfPaymentRepository>();
+        services.AddScoped<IPaymentReconciliationReader, EfPaymentReconciliationReader>();
         services.AddScoped<IWalletService, StubWallet>();
         services.AddScoped<IFeeCalculator, StubFeeCalculator>();
 

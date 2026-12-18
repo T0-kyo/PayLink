@@ -138,6 +138,9 @@ public class PaymentOrchestratorTests
         Assert.Equal(0, wallet.ReleaseCalls);
         Assert.Empty(outbox.CompletedEvents);
         Assert.Empty(outbox.FailedEvents);
+
+        // The customer must be told the payment is still being processed (hard case 2, FR-13).
+        Assert.Single(outbox.UnknownEvents);
     }
 
     private static PaymentOrchestrator CreateOrchestrator(
@@ -217,6 +220,7 @@ public class PaymentOrchestratorTests
     {
         public List<PaymentCompletedEvent> CompletedEvents { get; } = [];
         public List<PaymentFailedEvent> FailedEvents { get; } = [];
+        public List<PaymentUnknownEvent> UnknownEvents { get; } = [];
 
         public void Enqueue(INotification integrationEvent)
         {
@@ -227,6 +231,9 @@ public class PaymentOrchestratorTests
                     break;
                 case PaymentFailedEvent failed:
                     FailedEvents.Add(failed);
+                    break;
+                case PaymentUnknownEvent unknown:
+                    UnknownEvents.Add(unknown);
                     break;
             }
         }
