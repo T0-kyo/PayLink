@@ -1,10 +1,12 @@
 using MediatR;
 using PayLink.Contracts.Billers;
 using PayLink.Contracts.Fees;
+using PayLink.Shared.Exceptions;
 using PayLink.Shared.ValueObjects;
 
 namespace PayLink.PaymentProcessing.Application;
 
+/// <summary>FR-8: live bill inquiry combined with PayLink service fee preview.</summary>
 public class InquireBillHandler(
     IBillerCatalogService billerCatalog,
     IBillerGateway billerGateway,
@@ -13,18 +15,26 @@ public class InquireBillHandler(
 {
     public async Task<BillInquiryResult> Handle(InquireBillQuery request, CancellationToken ct)
     {
+        if (string.IsNullOrWhiteSpace(request.BillerCode))
+            throw new DomainException("BillerCode is required.");
+        if (string.IsNullOrWhiteSpace(request.CustomerReference))
+            throw new DomainException("CustomerReference is required.");
+
+        var normalizedBiller = request.BillerCode.Trim().ToUpperInvariant();
+        var customerRef = request.CustomerReference.Trim();
+
         await billerCatalog.EnsureInquiryAllowedAsync(
-            request.BillerCode,
-            request.CustomerReference,
+            normalizedBiller,
+            customerRef,
             ct);
 
         var billAmount = await billerGateway.InquireAsync(
-            request.BillerCode,
-            request.CustomerReference,
+            normalizedBiller,
+            customerRef,
             ct);
 
         var feeAmount = await feeCalculator.CalculateFeeAsync(
-            request.BillerCode,
+            normalizedBiller,
             billAmount.Amount,
             request.AccountId,
             ct);

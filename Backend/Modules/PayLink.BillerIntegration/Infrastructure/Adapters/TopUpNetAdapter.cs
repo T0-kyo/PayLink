@@ -53,7 +53,7 @@ public class TopUpNetAdapter : IBillerAdapter
         }
         catch (TaskCanceledException)
         {
-            return new BillerPaymentResult(BillerPaymentOutcome.Failed, FailureReason: "Request timed out.");
+            return new BillerPaymentResult(BillerPaymentOutcome.Unknown, FailureReason: "Request timed out.");
         }
         catch (Exception ex)
         {

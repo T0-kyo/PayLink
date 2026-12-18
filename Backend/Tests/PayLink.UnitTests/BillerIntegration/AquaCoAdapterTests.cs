@@ -160,6 +160,28 @@ public class AquaCoAdapterTests
         Assert.Contains("500", result.FailureReason);
     }
 
+    [Fact]
+    public async Task PayAsync_WhenTimeoutOccurs_ReturnsUnknownResult()
+    {
+        // Arrange
+        var mockHttp = new MockHttpMessageHandler();
+        mockHttp.When(HttpMethod.Post, "http://localhost:5002/api/pay")
+                .Respond(async () =>
+                {
+                    await Task.Delay(12000);
+                    return new HttpResponseMessage(HttpStatusCode.OK);
+                });
+        var adapter = CreateAdapter(mockHttp);
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+
+        // Act
+        var result = await adapter.PayAsync(Guid.NewGuid(), "METER-123", new Money(150.00m), cts.Token);
+
+        // Assert
+        Assert.Equal(BillerPaymentOutcome.Unknown, result.Outcome);
+        Assert.Contains("timed out", result.FailureReason, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Theory]
     [InlineData(null, 150.00)]
     [InlineData("", 150.00)]

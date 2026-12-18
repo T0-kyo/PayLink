@@ -4,6 +4,7 @@ namespace PayLink.Contracts.Audit;
 public static class AuditActorKinds
 {
     public const string Customer = "Customer";
+    public const string Agent = "Agent";
     public const string Support = "Support";
     public const string Admin = "Admin";
     public const string System = "System";
@@ -22,6 +23,12 @@ public static class AuditActions
     public const string RefundRequested = "RefundRequested";
     public const string RefundApproved = "RefundApproved";
     public const string RefundRejected = "RefundRejected";
+    public const string RefundCredited = "RefundCredited";
+    public const string WalletToppedUp = "WalletToppedUp";
+    public const string WalletTopUpFailed = "WalletTopUpFailed";
+    public const string CommissionRecorded = "CommissionRecorded";
+    public const string FeeRuleCreated = "FeeRuleCreated";
+    public const string FeeRuleUpdated = "FeeRuleUpdated";
     public const string BillerCreated = "BillerCreated";
     public const string BillerUpdated = "BillerUpdated";
     public const string BillerActivated = "BillerActivated";
@@ -33,6 +40,10 @@ public static class AuditEntityTypes
     public const string Payment = "Payment";
     public const string RefundRequest = "RefundRequest";
     public const string Biller = "Biller";
+    public const string Wallet = "Wallet";
+    public const string TopUp = "TopUp";
+    public const string Commission = "Commission";
+    public const string FeeRule = "FeeRule";
 }
 
 /// <summary>

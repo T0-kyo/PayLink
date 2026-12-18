@@ -17,11 +17,9 @@ public record CreatePaymentRequest(
 public record SubmitRefundRequest(string Reason);
 
 public record InquireBillRequest(
-    Guid AccountId,
     string BillerCode,
     string CustomerReference);
 
-public record SubmitRefundRequest(Guid AccountId, string Reason);
 public record ReviewRefundRequest(bool Approved, string? Notes);
 
 public static class PaymentEndpoints
@@ -32,11 +30,14 @@ public static class PaymentEndpoints
     {
         app.MapPost("/api/payments/inquiry", async (
             [FromBody] InquireBillRequest request,
+            ICurrentUser currentUser,
             IMediator mediator,
             CancellationToken ct) =>
         {
+            var accountId = RequireAccountId(currentUser);
+
             var result = await mediator.Send(
-                new InquireBillQuery(request.AccountId, request.BillerCode, request.CustomerReference),
+                new InquireBillQuery(accountId, request.BillerCode, request.CustomerReference),
                 ct);
 
             return Results.Ok(new
@@ -47,6 +48,7 @@ public static class PaymentEndpoints
             });
         })
         .WithName("InquireBill")
+        .WithSummary("FR-8: live bill inquiry with PayLink service fee preview for the authenticated caller.")
         .RequireAuthorization(PayLinkPolicies.Authenticated);
 
         app.MapPost("/api/payments", async (

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MediatR;
 using Microsoft.Extensions.Options;
 using PayLink.AccountsWallet.Application.DTOs;
@@ -7,6 +8,7 @@ using PayLink.AccountsWallet.Application.Settings;
 using PayLink.AccountsWallet.Domain.Entities;
 using PayLink.AccountsWallet.Domain.Enums;
 using PayLink.AccountsWallet.Domain.Exceptions;
+using PayLink.Contracts.Audit;
 using PayLink.Contracts.Data;
 using PayLink.Contracts.Outbox;
 using PayLink.Contracts.Wallet;
@@ -30,7 +32,8 @@ internal sealed class TopUpWalletHandler(
     IOutboxWriter outbox,
     IApplicationDbContext db,
     IOptions<AccountsWalletSettings> options,
-    TimeProvider clock) : IRequestHandler<TopUpWalletCommand, TopUpResultDto>
+    TimeProvider clock,
+    IAuditLogger? audit = null) : IRequestHandler<TopUpWalletCommand, TopUpResultDto>
 {
     public async Task<TopUpResultDto> Handle(TopUpWalletCommand request, CancellationToken ct)
     {
@@ -67,16 +70,35 @@ internal sealed class TopUpWalletHandler(
 
         var charge = await ChargeAsync(request, topUp, amount, ct);
 
+        var actorAccountId = agentId ?? owner.Id;
+        var actorKind = agentId is not null ? AuditActorKinds.Agent : AuditActorKinds.Customer;
+
         if (charge.Succeeded)
         {
             topUp.Complete(now);
             wallet.Credit(amount, topUp.LedgerReference, now);
+            audit?.Record(new AuditRecord(
+                AuditActions.WalletToppedUp,
+                AuditEntityTypes.TopUp,
+                topUp.Id,
+                $"Wallet top-up via {request.Method}.",
+                actorAccountId,
+                actorKind,
+                JsonSerializer.Serialize(new { walletId = wallet.Id, amount = amount.Amount, method = request.Method.ToString() })));
             outbox.Enqueue(new WalletToppedUpEvent(topUp.Id, wallet.Id, owner.Id, owner.Phone, amount, now));
         }
         else
         {
             var reason = charge.FailureReason ?? "Top-up was declined.";
             topUp.Fail(reason, now);
+            audit?.Record(new AuditRecord(
+                AuditActions.WalletTopUpFailed,
+                AuditEntityTypes.TopUp,
+                topUp.Id,
+                reason,
+                actorAccountId,
+                actorKind,
+                JsonSerializer.Serialize(new { walletId = wallet.Id, amount = amount.Amount, method = request.Method.ToString() })));
             outbox.Enqueue(new TopUpFailedEvent(topUp.Id, wallet.Id, owner.Id, owner.Phone, amount, reason, now));
         }
 

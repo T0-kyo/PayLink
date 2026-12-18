@@ -1,7 +1,10 @@
+using System.Text.Json;
 using MediatR;
+using PayLink.Contracts.Audit;
 using PayLink.Contracts.Data;
 using PayLink.Contracts.Fees;
 using PayLink.Contracts.Outbox;
+using PayLink.Contracts.Security;
 using PayLink.FeesCommissions.Application.DTOs;
 using PayLink.FeesCommissions.Application.Ports;
 using PayLink.FeesCommissions.Domain.Entities;
@@ -14,7 +17,9 @@ internal sealed class CreateFeeRuleHandler(
     IFeeRuleRepository rules,
     IOutboxWriter outbox,
     IApplicationDbContext db,
-    TimeProvider clock) : IRequestHandler<CreateFeeRuleCommand, Guid>
+    TimeProvider clock,
+    IAuditLogger? audit = null,
+    ICurrentUser? currentUser = null) : IRequestHandler<CreateFeeRuleCommand, Guid>
 {
     public async Task<Guid> Handle(CreateFeeRuleCommand request, CancellationToken ct)
     {
@@ -41,6 +46,14 @@ internal sealed class CreateFeeRuleHandler(
         }
 
         rules.Add(rule);
+        audit?.Record(new AuditRecord(
+            AuditActions.FeeRuleCreated,
+            AuditEntityTypes.FeeRule,
+            rule.Id,
+            "Fee rule created.",
+            currentUser?.AccountId,
+            currentUser?.Role ?? AuditActorKinds.Admin,
+            JsonSerializer.Serialize(new { rule.BillerId, rule.ServiceId, rule.BillerCode, feeType = rule.FeeType.ToString() })));
         outbox.Enqueue(new FeeRuleCreatedEvent(
             rule.Id, rule.BillerId, rule.ServiceId, rule.BillerCode, rule.FeeType.ToString(), now));
 

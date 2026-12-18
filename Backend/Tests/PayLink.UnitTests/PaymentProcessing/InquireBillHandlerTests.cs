@@ -2,38 +2,15 @@ using Moq;
 using PayLink.Contracts.Billers;
 using PayLink.Contracts.Fees;
 using PayLink.PaymentProcessing.Application;
-using PayLink.Shared.ValueObjects;
 using PayLink.Shared.Exceptions;
-
+using PayLink.Shared.ValueObjects;
 
 namespace PayLink.UnitTests.PaymentProcessing;
 
 public sealed class InquireBillHandlerTests
 {
     [Fact]
-    public async Task Handle_QueriesBillerAndCalculatesFeeAndTotal()
-    {
-        var accountId = Guid.NewGuid();
-        var biller = new Mock<IBillerGateway>();
-        biller.Setup(x => x.InquireAsync("ELECTRO", "METER-123", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Money(350.00m));
-
-        var fees = new Mock<IFeeCalculator>();
-        fees.Setup(x => x.CalculateFeeAsync("ELECTRO", 350.00m, accountId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(2.50m);
-
-        var handler = new InquireBillHandler(biller.Object, fees.Object);
-        var result = await handler.Handle(new InquireBillQuery("electro", " METER-123 ", accountId), CancellationToken.None);
-
-        Assert.Equal("ELECTRO", result.BillerCode);
-        Assert.Equal("METER-123", result.CustomerReference);
-        Assert.Equal(350.00m, result.Amount);
-        Assert.Equal(2.50m, result.Fee);
-        Assert.Equal(352.50m, result.Total);
-    }
-
-    [Fact]
-    public async Task Handle_AllowedInquiry_ReturnsBillAmountFeeAndTotal()
+    public async Task Handle_AllowedInquiry_NormalizesInputAndReturnsBillAmountFeeAndTotal()
     {
         var accountId = Guid.NewGuid();
         var catalog = new Mock<IBillerCatalogService>();
@@ -50,7 +27,7 @@ public sealed class InquireBillHandlerTests
 
         var handler = new InquireBillHandler(catalog.Object, gateway.Object, fees.Object);
 
-        var result = await handler.Handle(new InquireBillQuery(accountId, "ELECTRO", "METER-001"), CancellationToken.None);
+        var result = await handler.Handle(new InquireBillQuery(accountId, " electro ", " METER-001 "), CancellationToken.None);
 
         Assert.Equal(new Money(350.00m), result.BillAmount);
         Assert.Equal(new Money(2.50m), result.Fee);

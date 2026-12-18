@@ -20,7 +20,7 @@ public class ProcessPaymentHandler(
     {
         var account = await accountLookup.GetByIdAsync(request.AccountId, ct)
             ?? throw new NotFoundException($"Account {request.AccountId} was not found.");
-            
+
         await billerCatalog.EnsurePaymentAllowedAsync(
             request.BillerCode,
             request.Amount,
