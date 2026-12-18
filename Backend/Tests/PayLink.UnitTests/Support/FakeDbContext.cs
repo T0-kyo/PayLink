@@ -18,6 +18,9 @@ public sealed class FakeDbContext : IApplicationDbContext
 
     public int SaveCount { get; private set; }
 
+    /// <summary>When set, SaveChangesAsync throws it - lets tests exercise persistence failures.</summary>
+    public Exception? SaveException { get; set; }
+
     public FakeDbContext RegisterSet<TEntity>(List<TEntity> backingStore) where TEntity : class
     {
         _sets[typeof(TEntity)] = new InMemoryDbSet<TEntity>(backingStore);
@@ -37,6 +40,10 @@ public sealed class FakeDbContext : IApplicationDbContext
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         SaveCount++;
+
+        if (SaveException is not null)
+            throw SaveException;
+
         return Task.FromResult(1);
     }
 

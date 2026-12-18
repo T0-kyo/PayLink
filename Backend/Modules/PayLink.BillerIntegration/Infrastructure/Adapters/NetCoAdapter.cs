@@ -47,7 +47,8 @@ public class NetCoAdapter : IBillerAdapter, ISettlementAdapter
         }
         catch (TaskCanceledException)
         {
-            return new BillerPaymentResult(BillerPaymentOutcome.Failed, FailureReason: "Request timed out.");
+            // A batch upload that timed out may still have been received - never refund on it.
+            return new BillerPaymentResult(BillerPaymentOutcome.Unknown, FailureReason: "Request timed out.");
         }
         catch (Exception ex)
         {

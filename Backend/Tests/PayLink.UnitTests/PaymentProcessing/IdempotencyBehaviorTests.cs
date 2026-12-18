@@ -102,7 +102,7 @@ public class IdempotencyBehaviorTests
         await behavior.Handle(firstCommand, _ => Task.FromResult(expected), CancellationToken.None);
 
         var calls = 0;
-        await Assert.ThrowsAsync<PayloadMismatchException>(() =>
+        var ex = await Assert.ThrowsAsync<PayloadMismatchException>(() =>
             behavior.Handle(
                 differentCommand,
                 _ =>
@@ -111,6 +111,9 @@ public class IdempotencyBehaviorTests
                     return Task.FromResult(expected);
                 },
                 CancellationToken.None));
+
+        // Decisions log #9: a modified payload on a reused key is 409 Conflict, not 422.
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, ex.StatusCode);
 
         Assert.Equal(0, calls);
         var stored = await db.IdempotencyRecords.SingleAsync(x => x.Key == "idem-mismatch");
@@ -180,7 +183,7 @@ public class IdempotencyBehaviorTests
     }
 
     [Fact]
-    public async Task Handle_UnexpectedException_KeepsStartedRecord()
+    public async Task Handle_UnexpectedException_RemovesOwnedStartedRecordAndAllowsRetry()
     {
         await using var db = CreateDbContext();
         var behavior = CreateBehavior(db);
@@ -192,7 +195,21 @@ public class IdempotencyBehaviorTests
                 _ => throw new TimeoutException("Network dropped after biller call."),
                 CancellationToken.None));
 
+        // A transient failure must not lock the key out for StaleProcessingMinutes (5) of 409s.
+        Assert.Empty(await db.IdempotencyRecords.ToListAsync());
+
+        var expected = new ProcessPaymentResult(
+            Guid.NewGuid(),
+            command.AccountId,
+            command.BillerCode,
+            command.Amount.Amount,
+            "Completed",
+            null);
+
+        var retryResult = await behavior.Handle(command, _ => Task.FromResult(expected), CancellationToken.None);
+
+        Assert.Equal(expected, retryResult);
         var stored = await db.IdempotencyRecords.SingleAsync(x => x.Key == command.IdempotencyKey);
-        Assert.Equal(IdempotencyStatus.Started, stored.Status);
+        Assert.Equal(IdempotencyStatus.Completed, stored.Status);
     }
 }

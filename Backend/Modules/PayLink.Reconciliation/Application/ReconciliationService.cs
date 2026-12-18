@@ -97,6 +97,21 @@ internal sealed class ReconciliationService(
                 0, 0, 0, 0, 0, 0, AlreadyReconciled: false, Error: ex.Message);
         }
 
+        // An empty or header-only file would make every payment of the day look absent from it, which
+        // fails and refunds every Unknown payment and flags every Completed one. Refuse and flag instead.
+        if (parsedLines.Count == 0)
+        {
+            const string reason =
+                "Settlement file has no data rows; refusing to reconcile so no payment is finalized against it.";
+
+            logger.LogError("Empty settlement file for {BillerCode} on {BusinessDate}: {Reason}", code, businessDate, reason);
+
+            await StoreFailedFileAsync(code, businessDate, reason, now, ct);
+
+            return new ReconciliationRunResult(code, businessDate, SettlementFileStatus.Failed,
+                0, 0, 0, 0, 0, 0, AlreadyReconciled: false, Error: reason);
+        }
+
         var outcomes = new List<LineOutcome>(parsedLines.Count);
         var referencesInFile = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -285,6 +300,22 @@ internal sealed class ReconciliationService(
         DateTime now,
         CancellationToken ct)
     {
+        // One row per biller per business day (unique index), so a retried run updates the failed row
+        // instead of inserting a duplicate. A file that already reconciled is never overwritten.
+        var existing = await db.Set<SettlementFile>()
+            .FirstOrDefaultAsync(f => f.BillerCode == billerCode && f.BusinessDate == businessDate, ct);
+
+        if (existing is not null)
+        {
+            if (existing.Status == SettlementFileStatus.Failed)
+            {
+                existing.MarkFailed(error, now);
+                await db.SaveChangesAsync(ct);
+            }
+
+            return;
+        }
+
         var failed = SettlementFile.Failed(billerCode, businessDate, error, now);
         db.Set<SettlementFile>().Add(failed);
         await db.SaveChangesAsync(ct);

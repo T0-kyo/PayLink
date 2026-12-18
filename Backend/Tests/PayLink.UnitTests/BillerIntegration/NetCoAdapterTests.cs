@@ -85,7 +85,7 @@ public class NetCoAdapterTests
     }
 
     [Fact]
-    public async Task PayAsync_WhenTimeoutOccurs_ReturnsFailedResult()
+    public async Task PayAsync_WhenTimeoutOccurs_ReturnsUnknownResult()
     {
         // Arrange
         var mockHttp = new MockHttpMessageHandler();
@@ -103,7 +103,9 @@ public class NetCoAdapterTests
         var result = await adapter.PayAsync(Guid.NewGuid(), "ACC-123", new Money(100.00m), cts.Token);
 
         // Assert
-        Assert.Equal(BillerPaymentOutcome.Failed, result.Outcome);
+        // A timed-out batch upload may still have been received, so it must not be finalized as
+        // Failed (which refunds); the other three adapters map a timeout to Unknown as well.
+        Assert.Equal(BillerPaymentOutcome.Unknown, result.Outcome);
         Assert.Contains("timed out", result.FailureReason, StringComparison.OrdinalIgnoreCase);
     }
 

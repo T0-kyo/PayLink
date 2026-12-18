@@ -1,4 +1,5 @@
 using MediatR;
+using Microsoft.Extensions.Options;
 using Moq;
 using PayLink.Contracts.Accounts;
 using PayLink.Contracts.Billers;
@@ -7,9 +8,11 @@ using PayLink.Contracts.Fees;
 using PayLink.Contracts.Outbox;
 using PayLink.Contracts.Wallet;
 using PayLink.PaymentProcessing.Application;
+using PayLink.PaymentProcessing.Configurations;
 using PayLink.PaymentProcessing.Domain;
 using PayLink.PaymentProcessing.Domain.Fraud;
 using PayLink.PaymentProcessing.Infrastructure.Persistence;
+using PayLink.Shared.Entities;
 using PayLink.Shared.Exceptions;
 using PayLink.Shared.ValueObjects;
 using PayLink.UnitTests.Support;
@@ -125,12 +128,84 @@ public class ProcessPaymentHandlerTests
         Assert.Equal(0, repo.SaveCalls);
     }
 
+    [Fact]
+    public async Task Handle_PaymentMadeBeforeCairoMidnight_DoesNotCountAgainstTodaysLimit()
+    {
+        var catalog = new Mock<IBillerCatalogService>();
+        catalog.Setup(c => c.EnsurePaymentAllowedAsync(
+                It.IsAny<string>(), It.IsAny<Money>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var accountId = Guid.NewGuid();
+
+        // 21:30 UTC on 18 Dec is 23:30 Cairo on 18 Dec - yesterday's business day.
+        // The clock is 22:30 UTC on 18 Dec, i.e. 00:30 Cairo on 19 Dec.
+        var yesterday = CreatePaymentCreatedAt(accountId, 4000m, new DateTime(2026, 12, 18, 21, 30, 0, DateTimeKind.Utc));
+        var db = new FakeDbContext().RegisterSet(new List<Payment> { yesterday });
+        var repo = new FakePaymentRepository();
+        var wallet = new FakeWalletPort();
+        var biller = new FakeBillerGateway();
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 12, 18, 22, 30, 0, TimeSpan.Zero));
+
+        var handler = CreateHandler(catalog.Object, db, repo, wallet, biller, clock, isVerified: false);
+
+        var command = new ProcessPaymentCommand(
+            IdempotencyKey: "pay-cairo-midnight",
+            AccountId: accountId,
+            BillerCode: "ELECTRO",
+            CustomerReference: "METER-002",
+            Amount: 4000m);
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        // Basic daily limit is 5000. The 4000 spent at 23:30 yesterday belongs to the previous
+        // Cairo business day, so 4000 today is allowed; counting it (the old UTC-midnight window)
+        // rejected this payment.
+        Assert.Equal(PaymentStatus.Completed.ToString(), result.Status);
+    }
+
+    [Fact]
+    public async Task Handle_PaymentMadeAfterCairoMidnight_CountsAgainstTodaysLimit()
+    {
+        var catalog = new Mock<IBillerCatalogService>();
+        catalog.Setup(c => c.EnsurePaymentAllowedAsync(
+                It.IsAny<string>(), It.IsAny<Money>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var accountId = Guid.NewGuid();
+
+        // 22:05 UTC on 18 Dec is 00:05 Cairo on 19 Dec - the same business day as "now".
+        var earlierToday = CreatePaymentCreatedAt(accountId, 4000m, new DateTime(2026, 12, 18, 22, 5, 0, DateTimeKind.Utc));
+        var db = new FakeDbContext().RegisterSet(new List<Payment> { earlierToday });
+        var repo = new FakePaymentRepository();
+        var wallet = new FakeWalletPort();
+        var biller = new FakeBillerGateway();
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 12, 18, 22, 30, 0, TimeSpan.Zero));
+
+        var handler = CreateHandler(catalog.Object, db, repo, wallet, biller, clock, isVerified: false);
+
+        var command = new ProcessPaymentCommand(
+            IdempotencyKey: "pay-cairo-after-midnight",
+            AccountId: accountId,
+            BillerCode: "ELECTRO",
+            CustomerReference: "METER-003",
+            Amount: 4000m);
+
+        var result = await handler.Handle(command, CancellationToken.None);
+
+        Assert.Equal(PaymentStatus.Rejected.ToString(), result.Status);
+        Assert.Contains("Daily limit", result.FailureReason);
+        Assert.Equal(0, wallet.HoldCalls);
+    }
+
     private static ProcessPaymentHandler CreateHandler(
         IBillerCatalogService catalog,
         IApplicationDbContext db,
         IPaymentRepository repo,
         IWalletService wallet,
-        IBillerGateway biller)
+        IBillerGateway biller,
+        TimeProvider? clock = null,
+        bool isVerified = true)
     {
         var fraud = new AccountBlockedHandler();
         fraud.SetNext(new VelocityHandler(5)).SetNext(new DailyLimitHandler(5000m, 30000m));
@@ -143,10 +218,31 @@ public class ProcessPaymentHandlerTests
             biller,
             new FakeOutboxWriter());
 
-        return new ProcessPaymentHandler(orchestrator, db, new FakeAccountLookupService(), catalog);
+        return new ProcessPaymentHandler(
+            orchestrator,
+            db,
+            new FakeAccountLookupService(isVerified),
+            catalog,
+            Options.Create(new FraudSettings
+            {
+                MaxPaymentsPerMinute = 5,
+                BasicDailyLimit = 5000m,
+                VerifiedDailyLimit = 30000m,
+                TimeZoneId = "Africa/Cairo"
+            }),
+            clock ?? TimeProvider.System);
     }
 
-    private sealed class FakeAccountLookupService : IAccountLookupService
+    private static Payment CreatePaymentCreatedAt(Guid accountId, decimal amount, DateTime createdAtUtc)
+    {
+        var payment = new Payment(accountId, "ELECTRO", new Money(amount), "METER-OLD");
+        typeof(BaseEntity).GetProperty(nameof(BaseEntity.CreatedAt))!
+            .GetSetMethod(nonPublic: true)!
+            .Invoke(payment, [createdAtUtc]);
+        return payment;
+    }
+
+    private sealed class FakeAccountLookupService(bool isVerified = true) : IAccountLookupService
     {
         public Task<AccountWalletSummary?> GetByIdAsync(Guid accountId, CancellationToken ct = default) =>
             Task.FromResult<AccountWalletSummary?>(new AccountWalletSummary(
@@ -154,7 +250,7 @@ public class ProcessPaymentHandlerTests
                 Guid.NewGuid(),
                 "Customer",
                 IsBlocked: false,
-                IsVerified: true));
+                IsVerified: isVerified));
     }
 
     private sealed class FakePaymentRepository : IPaymentRepository

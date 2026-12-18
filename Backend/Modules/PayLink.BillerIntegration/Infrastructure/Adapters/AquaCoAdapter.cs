@@ -83,11 +83,30 @@ public class AquaCoAdapter : IBillerAdapter, IInquiryAdapter
             return new BillerPaymentResult(BillerPaymentOutcome.Failed, FailureReason: "HTTP 500");
 
         var xmlResponse = await response.Content.ReadAsStringAsync(ct);
-        var doc = XDocument.Parse(xmlResponse);
+
+        XDocument doc;
+
+        try
+        {
+            doc = XDocument.Parse(xmlResponse);
+        }
+        catch (System.Xml.XmlException ex)
+        {
+            // The biller accepted the payment but we cannot read its answer: never finalize it as
+            // Failed, which would release the hold and refund a payment AquaCo may have taken.
+            return new BillerPaymentResult(
+                BillerPaymentOutcome.Unknown,
+                FailureReason: $"Unreadable success response from AquaCo: {ex.Message}");
+        }
 
         var status = doc.Root?.Element("Status")?.Value;
 
-        if (status == "Success")
+        if (status is null)
+            return new BillerPaymentResult(
+                BillerPaymentOutcome.Unknown,
+                FailureReason: "Unreadable success response from AquaCo: no Status element.");
+
+        if (status.Equals("Success", StringComparison.OrdinalIgnoreCase))
         {
             var extRef = doc.Root?.Element("ExternalReference")?.Value;
             return new BillerPaymentResult(BillerPaymentOutcome.Completed, extRef);

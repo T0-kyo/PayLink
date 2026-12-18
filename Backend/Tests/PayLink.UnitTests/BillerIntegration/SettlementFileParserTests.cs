@@ -1,3 +1,4 @@
+using PayLink.BillerIntegration.Domain.Exceptions;
 using PayLink.BillerIntegration.Infrastructure.Settlement;
 using PayLink.Shared.Exceptions;
 
@@ -46,6 +47,64 @@ public class SettlementFileParserTests
     public void BlankContent_IsEmpty()
     {
         Assert.Empty(_parser.Parse("ELECTRO", "   "));
+    }
+
+    [Fact]
+    public void ElectroCoRowWithTooFewColumns_IsRejected()
+    {
+        // Silently dropping this row used to make the payment look absent from the file, which
+        // fails and refunds an Unknown payment the biller may actually have paid.
+        const string content = "Reference,MeterNumber,Amount,Status\n" +
+                               "9b1f3a4e-0000-0000-0000-000000000004,M-400\n";
+
+        var ex = Assert.Throws<BillerSettlementFailedException>(() => _parser.Parse("ELECTRO", content));
+
+        Assert.Contains("line 2", ex.Message);
+        Assert.Contains("malformed", ex.Message);
+    }
+
+    [Fact]
+    public void ElectroCoRowWithUnparseableAmount_IsRejected()
+    {
+        const string content = "Reference,MeterNumber,Amount,Status\n" +
+                               "9b1f3a4e-0000-0000-0000-000000000005,M-500,EGP 350.00,Paid\n";
+
+        var ex = Assert.Throws<BillerSettlementFailedException>(() => _parser.Parse("ELECTRO", content));
+
+        Assert.Contains("line 2", ex.Message);
+        Assert.Contains("not a number", ex.Message);
+    }
+
+    [Fact]
+    public void ElectroCoRowWithEmptyReference_IsRejected()
+    {
+        const string content = "Reference,MeterNumber,Amount,Status\n" +
+                               ",M-600,350.00,Paid\n";
+
+        var ex = Assert.Throws<BillerSettlementFailedException>(() => _parser.Parse("ELECTRO", content));
+
+        Assert.Contains("reference", ex.Message);
+    }
+
+    [Fact]
+    public void NetCoRowWithTooFewColumns_IsRejected()
+    {
+        const string content = "Reference,Status,Message\n" +
+                               "9b1f3a4e-0000-0000-0000-000000000007\n";
+
+        Assert.Throws<BillerSettlementFailedException>(() => _parser.Parse("NETCO", content));
+    }
+
+    [Fact]
+    public void MalformedRowAfterGoodRows_RejectsTheWholeFile()
+    {
+        const string content = "Reference,MeterNumber,Amount,Status\n" +
+                               "9b1f3a4e-0000-0000-0000-000000000008,M-800,350.00,Paid\n" +
+                               "9b1f3a4e-0000-0000-0000-000000000009,M-900,oops,Paid\n";
+
+        var ex = Assert.Throws<BillerSettlementFailedException>(() => _parser.Parse("ELECTRO", content));
+
+        Assert.Contains("line 3", ex.Message);
     }
 
     [Fact]

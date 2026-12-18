@@ -8,6 +8,10 @@ namespace PayLink.BillerIntegration.Infrastructure.Settlement;
 /// Turns a biller settlement file into normalized lines.
 /// Every biller writes its file differently, so each shape gets its own small parser here.
 /// Adding a biller with a new settlement format touches this file only (NFR-4).
+///
+/// A row that cannot be read is a hard error, never a silent skip: a dropped row makes the payment
+/// look absent from the file, and an absent Unknown payment is failed and refunded. Rejecting the
+/// file leaves every payment untouched for a human to look at.
 /// </summary>
 public class SettlementFileParser : ISettlementFileParser
 {
@@ -37,14 +41,21 @@ public class SettlementFileParser : ISettlementFileParser
     {
         var lines = new List<BillerSettlementLine>();
 
-        foreach (var parts in ReadRows(content))
+        foreach (var row in ReadRows(content))
         {
+            var parts = row.Parts;
+
             if (parts.Length < 4)
-                continue;
+                throw Malformed(ElectroCoBillerCode, row.LineNumber, $"expected 4 columns but found {parts.Length}");
+
+            RequireReference(ElectroCoBillerCode, row.LineNumber, parts[0]);
+
+            var amount = ParseAmount(parts[2])
+                ?? throw Malformed(ElectroCoBillerCode, row.LineNumber, $"the amount '{Excerpt(parts[2])}' is not a number");
 
             lines.Add(new BillerSettlementLine(
                 Reference: parts[0],
-                Amount: ParseAmount(parts[2]),
+                Amount: amount,
                 IsPaid: parts[3].Equals("Paid", StringComparison.OrdinalIgnoreCase)));
         }
 
@@ -56,10 +67,14 @@ public class SettlementFileParser : ISettlementFileParser
     {
         var lines = new List<BillerSettlementLine>();
 
-        foreach (var parts in ReadRows(content))
+        foreach (var row in ReadRows(content))
         {
+            var parts = row.Parts;
+
             if (parts.Length < 2)
-                continue;
+                throw Malformed(NetCoBillerCode, row.LineNumber, $"expected at least 2 columns but found {parts.Length}");
+
+            RequireReference(NetCoBillerCode, row.LineNumber, parts[0]);
 
             lines.Add(new BillerSettlementLine(
                 Reference: parts[0],
@@ -72,16 +87,17 @@ public class SettlementFileParser : ISettlementFileParser
     }
 
     /// <summary>Skips the header row, ignores blank lines, trims every cell.</summary>
-    private static IEnumerable<string[]> ReadRows(string content)
+    private static IEnumerable<(int LineNumber, string[] Parts)> ReadRows(string content)
     {
         if (string.IsNullOrWhiteSpace(content))
             yield break;
 
         var rows = content.Split('\n', StringSplitOptions.RemoveEmptyEntries);
 
-        foreach (var row in rows.Skip(1))
+        // Row 0 is the header, so data rows start at file line 2.
+        for (var index = 1; index < rows.Length; index++)
         {
-            var trimmed = row.Trim();
+            var trimmed = rows[index].Trim();
 
             if (trimmed.Length == 0)
                 continue;
@@ -91,15 +107,25 @@ public class SettlementFileParser : ISettlementFileParser
             for (var i = 0; i < parts.Length; i++)
                 parts[i] = parts[i].Trim();
 
-            if (parts[0].Length == 0)
-                continue;
-
-            yield return parts;
+            yield return (index + 1, parts);
         }
+    }
+
+    private static void RequireReference(string billerCode, int lineNumber, string reference)
+    {
+        if (reference.Length == 0)
+            throw Malformed(billerCode, lineNumber, "the reference column is empty");
     }
 
     private static decimal? ParseAmount(string raw) =>
         decimal.TryParse(raw, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount)
             ? amount
             : null;
+
+    private static BillerSettlementFailedException Malformed(string billerCode, int lineNumber, string reason) =>
+        new($"{billerCode} settlement file line {lineNumber} is malformed: {reason}. " +
+            "The file was rejected so no payment is finalized against it.");
+
+    private static string Excerpt(string value) =>
+        value.Length <= 40 ? value : value[..40] + "...";
 }

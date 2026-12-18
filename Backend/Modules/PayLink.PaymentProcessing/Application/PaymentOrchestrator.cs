@@ -67,7 +67,7 @@ public class PaymentOrchestrator(
                 await wallet.CaptureHoldAsync(command.AccountId, payment.Id, totalAmount, ct);
 
                 Record(AuditActions.PaymentCompleted, payment, command.AccountId,
-                    details: new { amount = command.Amount, fee, biller = command.BillerCode });
+                    details: new { amount = command.Amount.Amount, fee, biller = command.BillerCode });
                 outbox.Enqueue(
                     new PaymentCompletedEvent(
                         payment.Id,
@@ -86,7 +86,7 @@ public class PaymentOrchestrator(
                 payment.MarkRefunded();
 
                 Record(AuditActions.PaymentFailed, payment, command.AccountId, reason,
-                    new { amount = command.Amount, fee, biller = command.BillerCode });
+                    new { amount = command.Amount.Amount, fee, biller = command.BillerCode });
 
                 outbox.Enqueue(
                     new PaymentFailedEvent(
@@ -103,7 +103,7 @@ public class PaymentOrchestrator(
 
                 Record(AuditActions.PaymentUnknown, payment, command.AccountId,
                     "Biller did not answer in time; funds stay held.",
-                    new { amount = command.Amount, fee, biller = command.BillerCode });
+                    new { amount = command.Amount.Amount, fee, biller = command.BillerCode });
                 outbox.Enqueue(
                     new PaymentUnknownEvent(
                         payment.Id,

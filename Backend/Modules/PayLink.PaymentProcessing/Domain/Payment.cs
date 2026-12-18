@@ -7,6 +7,9 @@ namespace PayLink.PaymentProcessing.Domain;
 
 public class Payment : BaseEntity
 {
+    /// <summary>FR-13: minutes after the payment went Unknown at which the status is re-queried.</summary>
+    private static readonly int[] RetryScheduleMinutes = [1, 5, 15];
+
     private IPaymentState? _state;
 
     public Guid AccountId { get; private set; }
@@ -89,18 +92,20 @@ public class Payment : BaseEntity
     {
         TransitionTo(CurrentState.MarkUnknown());
         RetryCount = 0;
-        NextRetryAt = DateTime.UtcNow.AddMinutes(1);
+        NextRetryAt = DateTime.UtcNow.AddMinutes(RetryScheduleMinutes[0]);
     }
 
     public void RecordUnknownRetry()
     {
         RetryCount++;
-        NextRetryAt = RetryCount switch
-        {
-            1 => DateTime.UtcNow.AddMinutes(5),
-            2 => DateTime.UtcNow.AddMinutes(15),
-            _ => null // Max retries (1m, 5m, 15m) reached
-        };
+
+        // FR-13: status re-queries at 1, 5 and 15 minutes after the payment went Unknown. Each next
+        // slot is measured from the previous due time, not from when the retry happened, so a slow
+        // poll cannot stretch the schedule.
+        NextRetryAt = RetryCount < RetryScheduleMinutes.Length
+            ? (NextRetryAt ?? DateTime.UtcNow).AddMinutes(RetryScheduleMinutes[RetryCount] - RetryScheduleMinutes[RetryCount - 1])
+            : null; // Max retries (1m, 5m, 15m) reached
+
         MarkAsUpdated();
     }
 

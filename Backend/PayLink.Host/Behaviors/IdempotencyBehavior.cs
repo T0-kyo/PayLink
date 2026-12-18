@@ -93,8 +93,10 @@ public class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior<TReque
         {
             response = await next();
         }
-        catch (BaseException)
+        catch
         {
+            // Any failure - business, conflict or unexpected - must release the key so the client can
+            // retry immediately instead of waiting out StaleProcessingMinutes on a 409.
             await RemoveOwnedStartedRecordAsync(ownedRecord.Id, idempotentCommand.IdempotencyKey, bodyHash, ownedCreatedAt);
             throw;
         }

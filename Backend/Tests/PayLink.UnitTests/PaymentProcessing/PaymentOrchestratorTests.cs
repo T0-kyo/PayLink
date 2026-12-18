@@ -177,6 +177,36 @@ public class PaymentOrchestratorTests
         Assert.Single(outbox.UnknownEvents);
     }
 
+    [Fact]
+    public async Task ProcessPayment_AuditDetailsUseOneShapeForAmount()
+    {
+        // FundsHeld used to write a decimal while the other actions wrote the Money object, so
+        // details->>'amount' was a number in some rows and an object in others.
+        var wallet = new FakeWalletPort(holdSucceeds: true);
+        var audit = new FakeAuditLogger();
+        var orchestrator = CreateOrchestrator(new FakePaymentRepository(), wallet,
+            new FakeFeeCalculatorPort(2.5m), new FakeBillerGateway(BillerPaymentOutcome.Unknown),
+            new FakeOutboxWriter(), audit);
+
+        var command = new ProcessPaymentCommand(
+            IdempotencyKey: "audit-shape-1",
+            AccountId: Guid.NewGuid(),
+            BillerCode: "ELECTRO",
+            CustomerReference: "CUST-001",
+            Amount: 888.88m);
+
+        await orchestrator.ProcessAsync(command, new FraudCheckContext(false, true, 1, 0m, 888.88m));
+
+        Assert.Equal(2, audit.Records.Count);
+
+        foreach (var record in audit.Records)
+        {
+            using var details = System.Text.Json.JsonDocument.Parse(record.Details!);
+            var amount = details.RootElement.GetProperty("amount");
+            Assert.Equal(System.Text.Json.JsonValueKind.Number, amount.ValueKind);
+        }
+    }
+
     private static PaymentOrchestrator CreateOrchestrator(
         IPaymentRepository repo,
         IWalletService wallet,

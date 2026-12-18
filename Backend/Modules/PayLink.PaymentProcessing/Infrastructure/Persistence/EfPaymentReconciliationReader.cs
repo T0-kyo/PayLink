@@ -31,7 +31,7 @@ public class EfPaymentReconciliationReader(IApplicationDbContext db) : IPaymentR
                 p.BillerCode,
                 Amount = p.Amount.Amount,
                 Fee = p.Fee.Amount,
-                Status = (int)p.Status,
+                Status = p.Status,
                 p.BillerReference,
                 p.CreatedAt
             })
@@ -44,7 +44,7 @@ public class EfPaymentReconciliationReader(IApplicationDbContext db) : IPaymentR
                 r.BillerCode,
                 r.Amount,
                 r.Fee,
-                (PaymentRecordStatus)r.Status,
+                MapStatus(r.Status),
                 r.BillerReference,
                 r.CreatedAt))
             .ToList();
@@ -62,7 +62,7 @@ public class EfPaymentReconciliationReader(IApplicationDbContext db) : IPaymentR
                 p.BillerCode,
                 Amount = p.Amount.Amount,
                 Fee = p.Fee.Amount,
-                Status = (int)p.Status,
+                Status = p.Status,
                 p.BillerReference,
                 p.CreatedAt
             })
@@ -77,8 +77,26 @@ public class EfPaymentReconciliationReader(IApplicationDbContext db) : IPaymentR
             row.BillerCode,
             row.Amount,
             row.Fee,
-            (PaymentRecordStatus)row.Status,
+            MapStatus(row.Status),
             row.BillerReference,
             row.CreatedAt);
     }
+
+    /// <summary>
+    /// payments.Status is stored as the enum name (see PaymentConfiguration: HasConversion&lt;string&gt;()),
+    /// so it must be read as PaymentStatus and mapped by name - casting the column to int in SQL fails
+    /// on PostgreSQL (22P02: invalid input syntax for type integer).
+    /// </summary>
+    private static PaymentRecordStatus MapStatus(PaymentStatus status) => status switch
+    {
+        PaymentStatus.Initiated => PaymentRecordStatus.Initiated,
+        PaymentStatus.FundsHeld => PaymentRecordStatus.FundsHeld,
+        PaymentStatus.Rejected => PaymentRecordStatus.Rejected,
+        PaymentStatus.SentToBiller => PaymentRecordStatus.SentToBiller,
+        PaymentStatus.Completed => PaymentRecordStatus.Completed,
+        PaymentStatus.Failed => PaymentRecordStatus.Failed,
+        PaymentStatus.Unknown => PaymentRecordStatus.Unknown,
+        PaymentStatus.Refunded => PaymentRecordStatus.Refunded,
+        _ => throw new ArgumentOutOfRangeException(nameof(status), status, "No PaymentRecordStatus mapping for this payment status.")
+    };
 }

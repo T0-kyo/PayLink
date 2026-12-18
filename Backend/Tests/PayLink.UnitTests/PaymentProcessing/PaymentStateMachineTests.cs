@@ -88,4 +88,50 @@ public class PaymentStateMachinetests
         Assert.Throws<DomainException>(() =>
             new Payment(Guid.NewGuid(), "ELECTRO_CO", new Money(invalidAmount), "CUST-001"));
     }
+
+    [Fact]
+    public void UnknownRetry_FollowsTheOneFiveFifteenMinuteSchedule()
+    {
+        var payment = new Payment(Guid.NewGuid(), Guid.NewGuid(), "ELECTRO_CO", new Money(350.00m), "CUST-001");
+        payment.MarkFundsHeld();
+        payment.MarkSentToBiller();
+
+        var unknownAt = DateTime.UtcNow;
+        payment.MarkUnknown();
+        var first = payment.NextRetryAt!.Value;
+
+        payment.RecordUnknownRetry();
+        var second = payment.NextRetryAt!.Value;
+
+        payment.RecordUnknownRetry();
+        var third = payment.NextRetryAt!.Value;
+
+        payment.RecordUnknownRetry();
+        var afterLastRetry = payment.NextRetryAt;
+
+        // FR-13: re-query at 1, 5 and 15 minutes after the payment went Unknown - measured from the
+        // moment it went Unknown, not from the previous retry (which compounded to 1, 6 and 21).
+        Assert.InRange((first - unknownAt).TotalMinutes, 0.9, 1.1);
+        Assert.InRange((second - unknownAt).TotalMinutes, 4.9, 5.1);
+        Assert.InRange((third - unknownAt).TotalMinutes, 14.9, 15.1);
+        Assert.Null(afterLastRetry);
+        Assert.Equal(3, payment.RetryCount);
+    }
+
+    [Fact]
+    public void UnknownRetry_LateRetryDoesNotStretchTheSchedule()
+    {
+        var payment = new Payment(Guid.NewGuid(), Guid.NewGuid(), "ELECTRO_CO", new Money(350.00m), "CUST-001");
+        payment.MarkFundsHeld();
+        payment.MarkSentToBiller();
+
+        var unknownAt = DateTime.UtcNow;
+        payment.MarkUnknown();
+
+        // The poller runs late; the next slot is still measured from the due time, not from now.
+        Thread.Sleep(50);
+        payment.RecordUnknownRetry();
+
+        Assert.InRange((payment.NextRetryAt!.Value - unknownAt).TotalMinutes, 4.9, 5.1);
+    }
 }
