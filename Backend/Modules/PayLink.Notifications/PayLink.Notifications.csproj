@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\PayLink.Contracts\PayLink.Contracts.csproj" />
+    <ProjectReference Include="..\..\PayLink.Shared\PayLink.Shared.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MediatR" Version="15.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Lets the unit-test project exercise internal handlers/adapters without making them public. -->
+    <InternalsVisibleTo Include="PayLink.UnitTests" />
+  </ItemGroup>
+
+</Project>
