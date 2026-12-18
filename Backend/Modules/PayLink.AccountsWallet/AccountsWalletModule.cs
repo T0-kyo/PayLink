@@ -33,6 +33,9 @@ public static class AccountsWalletModule
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
+        services.AddOptions<DemoSeedSettings>()
+            .BindConfiguration(DemoSeedSettings.SectionName);
+
         services.TryAddSingleton(TimeProvider.System);
 
         // Ports → adapters
@@ -55,12 +58,14 @@ public static class AccountsWalletModule
         services.AddScoped<IRequestAuthorizer<TopUpWalletCommand>, TopUpWalletAuthorizer>();
 
         services.AddHostedService<BootstrapAdminSeeder>();
+        services.AddHostedService<DemoAccountsSeeder>();
 
         // Public contracts exposed to other modules (via PayLink.Contracts only)
         services.AddScoped<WalletService>();
         services.AddScoped<IWalletService>(sp => sp.GetRequiredService<WalletService>());
         services.AddScoped<IWalletCreditService>(sp => sp.GetRequiredService<WalletService>());
         services.AddScoped<IAccountLookupService, AccountLookupService>();
+        services.AddScoped<IAccountContactService, AccountContactService>();
 
         return services;
     }

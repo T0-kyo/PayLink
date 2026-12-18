@@ -19,10 +19,10 @@ public class RequestRefundHandler(IApplicationDbContext db, IAuditLogger? audit 
     {
         var payment = await db.Set<Payment>()
             .FirstOrDefaultAsync(p => p.Id == request.PaymentId, ct)
-            ?? throw new DomainException("Payment not found.");
+            ?? throw new NotFoundException("Payment not found.");
 
         if (payment.AccountId != request.AccountId)
-            throw new DomainException("You can only request a refund for your own payment.");
+            throw new ForbiddenException("You can only request a refund for your own payment.");
 
         if (payment.Status != PaymentStatus.Completed)
             throw new DomainException($"Only completed payments can be refunded. Current status: {payment.Status}.");

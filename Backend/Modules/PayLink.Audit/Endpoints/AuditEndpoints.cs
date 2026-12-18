@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using PayLink.Audit.Application.Queries;
+using PayLink.Contracts.Security;
 
 namespace PayLink.Audit.Endpoints;
 
@@ -10,7 +11,9 @@ public static class AuditEndpoints
 {
     public static IEndpointRouteBuilder MapAuditEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/audit");
+        var group = app.MapGroup("/api/audit")
+            .WithTags("Audit")
+            .RequireAuthorization(PayLinkPolicies.Staff);
 
         // Support / auditor view: what happened, to what, by whom and why. Read only by design.
         group.MapGet("/", async (

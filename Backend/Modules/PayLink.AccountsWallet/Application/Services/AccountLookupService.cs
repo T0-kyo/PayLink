@@ -1,11 +1,12 @@
 using PayLink.AccountsWallet.Application.Ports;
+using PayLink.AccountsWallet.Domain.Enums;
 using PayLink.Contracts.Accounts;
 
 namespace PayLink.AccountsWallet.Application.Services;
 
 /// <summary>
-/// Cross-module read port so Fees &amp; Commissions can determine whether a payment's account
-/// is an Agent and obtain its WalletId without querying Accounts/Wallets tables directly.
+/// Cross-module read port so other modules (Fees &amp; Commissions, Payment Processing) can read
+/// account role, verification level, blocked status and WalletId without querying Accounts/Wallets tables directly.
 /// </summary>
 internal sealed class AccountLookupService(
     IAccountRepository accounts,
@@ -21,6 +22,11 @@ internal sealed class AccountLookupService(
         if (walletId is null)
             return null;
 
-        return new AccountWalletSummary(account.Id, walletId.Value, account.Type.ToString(), account.IsBlocked);
+        return new AccountWalletSummary(
+            account.Id,
+            walletId.Value,
+            account.Type.ToString(),
+            account.IsBlocked,
+            account.VerificationLevel == VerificationLevel.Verified);
     }
 }

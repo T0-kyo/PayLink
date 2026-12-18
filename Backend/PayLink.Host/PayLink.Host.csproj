@@ -9,8 +9,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="PayLink.UnitTests" />
+    <InternalsVisibleTo Include="PayLink.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="DotNetEnv" Version="3.2.0" />
     <PackageReference Include="MediatR" Version="15.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.9" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.0">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -23,14 +29,16 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Modules\PayLink.PaymentProcessing\PayLink.PaymentProcessing.csproj" />
-    <ProjectReference Include="..\PayLink.Shared\PayLink.Shared.csproj" />
-    <ProjectReference Include="..\PayLink.Contracts\PayLink.Contracts.csproj" />
-    <ProjectReference Include="..\Modules\PayLink.BillerIntegration\PayLink.BillerIntegration.csproj" />
+    <ProjectReference Include="..\Modules\PayLink.AccountsWallet\PayLink.AccountsWallet.csproj" />
     <ProjectReference Include="..\Modules\PayLink.Audit\PayLink.Audit.csproj" />
     <ProjectReference Include="..\Modules\PayLink.BillerCatalog\PayLink.BillerCatalog.csproj" />
+    <ProjectReference Include="..\Modules\PayLink.BillerIntegration\PayLink.BillerIntegration.csproj" />
+    <ProjectReference Include="..\Modules\PayLink.FeesCommissions\PayLink.FeesCommissions.csproj" />
     <ProjectReference Include="..\Modules\PayLink.Notifications\PayLink.Notifications.csproj" />
+    <ProjectReference Include="..\Modules\PayLink.PaymentProcessing\PayLink.PaymentProcessing.csproj" />
     <ProjectReference Include="..\Modules\PayLink.Reconciliation\PayLink.Reconciliation.csproj" />
+    <ProjectReference Include="..\PayLink.Shared\PayLink.Shared.csproj" />
+    <ProjectReference Include="..\PayLink.Contracts\PayLink.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

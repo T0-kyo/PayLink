@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using PayLink.Contracts.Security;
 using PayLink.Reconciliation.Application;
 using PayLink.Reconciliation.Application.Queries;
 
@@ -11,7 +12,9 @@ public static class ReconciliationEndpoints
 {
     public static IEndpointRouteBuilder MapReconciliationEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/reconciliation");
+        var group = app.MapGroup("/api/reconciliation")
+            .WithTags("Reconciliation")
+            .RequireAuthorization(PayLinkPolicies.Staff);
 
         // Manual run for one biller and business day (support, demos, and the hard-case tests).
         group.MapPost("/run", async (

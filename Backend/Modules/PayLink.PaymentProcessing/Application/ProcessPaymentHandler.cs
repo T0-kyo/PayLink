@@ -1,20 +1,26 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using PayLink.Contracts.Accounts;
 using PayLink.Contracts.Billers;
 using PayLink.Contracts.Data;
 using PayLink.PaymentProcessing.Domain;
 using PayLink.PaymentProcessing.Domain.Fraud;
+using PayLink.Shared.Exceptions;
 
 namespace PayLink.PaymentProcessing.Application;
 
 public class ProcessPaymentHandler(
     PaymentOrchestrator orchestrator,
     IApplicationDbContext db,
+    IAccountLookupService accountLookup,
     IBillerCatalogService billerCatalog)
     : IRequestHandler<ProcessPaymentCommand, ProcessPaymentResult>
 {
     public async Task<ProcessPaymentResult> Handle(ProcessPaymentCommand request, CancellationToken ct)
     {
+        var account = await accountLookup.GetByIdAsync(request.AccountId, ct)
+            ?? throw new NotFoundException($"Account {request.AccountId} was not found.");
+            
         await billerCatalog.EnsurePaymentAllowedAsync(
             request.BillerCode,
             request.Amount,
@@ -39,12 +45,13 @@ public class ProcessPaymentHandler(
 
         var spentToday = todaysAmounts.Sum(m => m.Amount);
 
+        // Account status and verification level are derived strictly from the server, never from client flags.
         var fraudContext = new FraudCheckContext(
-             request.IsAccountBlocked,
-             request.IsVerified,
-             paymentsInLastMinute,
-             spentToday,
-             request.Amount.Amount);
+            account.IsBlocked,
+            account.IsVerified,
+            paymentsInLastMinute,
+            spentToday,
+            request.Amount.Amount);
 
         var payment = await orchestrator.ProcessAsync(request, fraudContext, ct);
         return ProcessPaymentResult.FromPayment(payment);

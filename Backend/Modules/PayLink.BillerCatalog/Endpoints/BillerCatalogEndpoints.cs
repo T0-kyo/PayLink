@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Routing;
 using PayLink.BillerCatalog.Application.Commands;
 using PayLink.BillerCatalog.Application.Queries;
 using PayLink.Contracts.Billers;
+using PayLink.Contracts.Security;
+using PayLink.Shared.Exceptions;
 using PayLink.Shared.ValueObjects;
 
 
@@ -67,9 +69,13 @@ public static class BillerCatalogEndpoints
             var billers = await mediator.Send(new GetActiveBillersQuery(), ct);
             return Results.Ok(billers.Select(BillerResponse.From).ToList());
         })
-        .WithName("GetActiveBillers");
+        .AllowAnonymous()
+        .WithName("GetActiveBillers")
+        .WithSummary("FR-7: public catalog listing active billers and required input fields.");
 
-        var adminGroup = app.MapGroup("/api/admin/billers").WithTags("Admin - Billers");
+        var adminGroup = app.MapGroup("/api/admin/billers")
+            .WithTags("Admin - Billers")
+            .RequireAuthorization(PayLinkPolicies.AdminOnly);
 
         adminGroup.MapGet("/", async (IMediator mediator, CancellationToken ct) =>
         {
@@ -80,11 +86,12 @@ public static class BillerCatalogEndpoints
 
         adminGroup.MapPost("/", async (
             [FromBody] CreateBillerRequest request,
-            [FromHeader(Name = "X-Actor-Account-Id")] Guid? actorAccountId,
             [FromHeader(Name = "X-Actor-Reason")] string? actorReason,
+            ICurrentUser currentUser,
             IMediator mediator,
             CancellationToken ct) =>
         {
+            var actorAccountId = RequireAccountId(currentUser);
             var command = new CreateBillerCommand(
                 request.Code,
                 request.Name,
@@ -106,11 +113,12 @@ public static class BillerCatalogEndpoints
         adminGroup.MapPut("/{id:guid}", async (
             Guid id,
             [FromBody] UpdateBillerRequest request,
-            [FromHeader(Name = "X-Actor-Account-Id")] Guid? actorAccountId,
             [FromHeader(Name = "X-Actor-Reason")] string? actorReason,
+            ICurrentUser currentUser,
             IMediator mediator,
             CancellationToken ct) =>
         {
+            var actorAccountId = RequireAccountId(currentUser);
             var command = new UpdateBillerCommand(
                 id,
                 request.Name,
@@ -131,11 +139,12 @@ public static class BillerCatalogEndpoints
 
         adminGroup.MapPatch("/{id:guid}/activate", async (
             Guid id,
-            [FromHeader(Name = "X-Actor-Account-Id")] Guid? actorAccountId,
             [FromHeader(Name = "X-Actor-Reason")] string? actorReason,
+            ICurrentUser currentUser,
             IMediator mediator,
             CancellationToken ct) =>
         {
+            var actorAccountId = RequireAccountId(currentUser);
             var activated = await mediator.Send(new ActivateBillerCommand(id, actorReason, actorAccountId), ct);
             return Results.Ok(BillerResponse.From(activated));
         })
@@ -143,17 +152,26 @@ public static class BillerCatalogEndpoints
 
         adminGroup.MapPatch("/{id:guid}/deactivate", async (
             Guid id,
-            [FromHeader(Name = "X-Actor-Account-Id")] Guid? actorAccountId,
             [FromHeader(Name = "X-Actor-Reason")] string? actorReason,
+            ICurrentUser currentUser,
             IMediator mediator,
             CancellationToken ct) =>
         {
+            var actorAccountId = RequireAccountId(currentUser);
             var deactivated = await mediator.Send(new DeactivateBillerCommand(id, actorReason, actorAccountId), ct);
             return Results.Ok(BillerResponse.From(deactivated));
         })
         .WithName("DeactivateBiller");
 
         return app;
+    }
+
+    private static Guid RequireAccountId(ICurrentUser currentUser)
+    {
+        if (!currentUser.IsAuthenticated || currentUser.AccountId is not { } accountId)
+            throw new UnauthorizedException("Authentication is required.");
+
+        return accountId;
     }
 
     private static string SerializeFields(IReadOnlyList<RequiredFieldInfo>? fields)

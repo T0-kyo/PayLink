@@ -11,6 +11,8 @@ public static class CallbackEndpoints
 {
     public static IEndpointRouteBuilder MapBillerIntegrationEndpoints(this IEndpointRouteBuilder app)
     {
+        // Explicit anonymous exception (FR-14): external asynchronous webhook invoked by TopUpNet without a user JWT.
+        // Deduplication is enforced by IdempotencyBehavior on ProcessBillerCallbackCommand.EventId.
         app.MapPost("/api/billers/callback", async (
             ProcessBillerCallbackCommand command,
             IMediator mediator,
@@ -20,7 +22,9 @@ public static class CallbackEndpoints
 
             return Results.Ok(new { status = "received" });
         })
-        .WithName("BillerCallback");
+        .AllowAnonymous()
+        .WithName("BillerCallback")
+        .WithSummary("FR-14: anonymous external webhook callback for asynchronous biller confirmations (e.g. TopUpNet).");
 
         return app;
     }
