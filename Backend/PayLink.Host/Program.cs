@@ -16,6 +16,15 @@ using PayLink.BillerIntegration.Endpoints;
 using PayLink.BillerCatalog;
 using PayLink.BillerCatalog.Endpoints;
 
+using PayLink.Notifications;
+using PayLink.Notifications.Endpoints;
+
+using PayLink.Reconciliation;
+using PayLink.Reconciliation.Endpoints;
+
+using PayLink.Audit;
+using PayLink.Audit.Endpoints;
+
 
 DotNetEnv.Env.Load("../../.env");
 
@@ -52,6 +61,9 @@ builder.Services.AddMediatR(cfg =>
     cfg.RegisterServicesFromAssembly(typeof(PaymentProcessingModule).Assembly);
     cfg.RegisterServicesFromAssembly(typeof(BillerIntegrationModule).Assembly);
     cfg.RegisterServicesFromAssembly(typeof(BillerCatalogModule).Assembly);
+    cfg.RegisterServicesFromAssembly(typeof(NotificationsModule).Assembly);
+    cfg.RegisterServicesFromAssembly(typeof(ReconciliationModule).Assembly);
+    cfg.RegisterServicesFromAssembly(typeof(AuditModule).Assembly);
 
     cfg.AddOpenBehavior(typeof(IdempotencyBehavior<,>));
 });
@@ -66,6 +78,9 @@ builder.Services.AddScoped<IOutboxWriter, OutboxWriter>();
 builder.Services.AddPaymentProcessing();
 builder.Services.AddBillerIntegration(builder.Configuration);
 builder.Services.AddBillerCatalog();
+builder.Services.AddNotifications(builder.Configuration);
+builder.Services.AddReconciliation(builder.Configuration);
+builder.Services.AddAudit();
 
 
 var app = builder.Build();
@@ -87,6 +102,9 @@ app.MapGet("/", () => Results.Ok(new { service = "paylink-core", status = "runni
 app.MapPaymentProcessingEndpoints();
 app.MapBillerIntegrationEndpoints();
 app.MapBillerCatalogEndpoints();
+app.MapNotificationsEndpoints();
+app.MapReconciliationEndpoints();
+app.MapAuditEndpoints();
 
 
 app.Run();

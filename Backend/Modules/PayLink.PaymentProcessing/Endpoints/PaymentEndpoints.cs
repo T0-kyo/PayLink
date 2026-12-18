@@ -79,11 +79,12 @@ public static class PaymentEndpoints
         app.MapPost("/api/refunds/{refundId:guid}/review", async (
             Guid refundId,
             [FromBody] ReviewRefundRequest request,
+            [FromHeader(Name = "X-Actor-Account-Id")] Guid? actorAccountId,
             IMediator mediator,
             CancellationToken ct) =>
         {
             var refund = await mediator.Send(
-                new ReviewRefundCommand(refundId, request.Approved, request.Notes),
+                new ReviewRefundCommand(refundId, request.Approved, request.Notes, actorAccountId),
                 ct);
 
             return Results.Ok(new

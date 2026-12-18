@@ -1,4 +1,5 @@
 using MediatR;
+using PayLink.Contracts.Audit;
 using PayLink.Contracts.Billers;
 using PayLink.Contracts.Fees;
 using PayLink.Contracts.Outbox;
@@ -115,6 +116,39 @@ public class PaymentOrchestratorTests
     }
 
     [Fact]
+    public async Task ProcessPayment_CompletedPayment_WritesAuditEntriesForTheMoneyMovements()
+    {
+        var wallet = new FakeWalletPort(holdSucceeds: true);
+        var biller = new FakeBillerGateway(BillerPaymentOutcome.Completed);
+        var audit = new FakeAuditLogger();
+        var accountId = Guid.NewGuid();
+        var orchestrator = CreateOrchestrator(new FakePaymentRepository(), wallet,
+            new FakeFeeCalculatorPort(2.5m), biller, new FakeOutboxWriter(), audit);
+
+        var command = new ProcessPaymentCommand(
+            IdempotencyKey: "audit-1",
+            AccountId: accountId,
+            BillerCode: "ELECTRO",
+            CustomerReference: "CUST-001",
+            Amount: 350m);
+
+        await orchestrator.ProcessAsync(command, new FraudCheckContext(false, true, 1, 0m, 350m));
+
+        Assert.Equal(2, audit.Records.Count);
+
+        var held = audit.Records[0];
+        Assert.Equal(AuditActions.FundsHeld, held.Action);
+        Assert.Equal(AuditEntityTypes.Payment, held.EntityType);
+        Assert.Equal(accountId, held.ActorAccountId);
+        Assert.Equal(AuditActorKinds.Customer, held.ActorKind);
+        Assert.Contains("352.5", held.Details);
+
+        var completed = audit.Records[1];
+        Assert.Equal(AuditActions.PaymentCompleted, completed.Action);
+        Assert.Contains("ELECTRO", completed.Details);
+    }
+
+    [Fact]
     public async Task ProcessPayment_BillerUnknown_ShouldKeepFundsHeld()
     {
         var wallet = new FakeWalletPort(holdSucceeds: true);
@@ -138,6 +172,9 @@ public class PaymentOrchestratorTests
         Assert.Equal(0, wallet.ReleaseCalls);
         Assert.Empty(outbox.CompletedEvents);
         Assert.Empty(outbox.FailedEvents);
+
+        // The customer must be told the payment is still being processed (hard case 2, FR-13).
+        Assert.Single(outbox.UnknownEvents);
     }
 
     private static PaymentOrchestrator CreateOrchestrator(
@@ -145,11 +182,12 @@ public class PaymentOrchestratorTests
         IWalletService wallet,
         IFeeCalculator fees,
         IBillerGateway biller,
-        IOutboxWriter outbox)
+        IOutboxWriter outbox,
+        IAuditLogger? audit = null)
     {
         var fraud = new AccountBlockedHandler();
         fraud.SetNext(new VelocityHandler(5)).SetNext(new DailyLimitHandler(5000m, 30000m));
-        return new PaymentOrchestrator(repo, fraud, wallet, fees, biller, outbox);
+        return new PaymentOrchestrator(repo, fraud, wallet, fees, biller, outbox, audit);
     }
 
     // --- Lightweight Fakes ---
@@ -213,10 +251,18 @@ public class PaymentOrchestratorTests
             Task.FromResult(new BillerPaymentResult(outcome, FailureReason: reason));
     }
 
+    private class FakeAuditLogger : IAuditLogger
+    {
+        public List<AuditRecord> Records { get; } = [];
+
+        public void Record(AuditRecord record) => Records.Add(record);
+    }
+
     private class FakeOutboxWriter : IOutboxWriter
     {
         public List<PaymentCompletedEvent> CompletedEvents { get; } = [];
         public List<PaymentFailedEvent> FailedEvents { get; } = [];
+        public List<PaymentUnknownEvent> UnknownEvents { get; } = [];
 
         public void Enqueue(INotification integrationEvent)
         {
@@ -227,6 +273,9 @@ public class PaymentOrchestratorTests
                     break;
                 case PaymentFailedEvent failed:
                     FailedEvents.Add(failed);
+                    break;
+                case PaymentUnknownEvent unknown:
+                    UnknownEvents.Add(unknown);
                     break;
             }
         }

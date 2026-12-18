@@ -5,6 +5,8 @@ using PayLink.Contracts.Payments;
 using PayLink.Contracts.Wallet;
 using PayLink.PaymentProcessing.Domain;
 using PayLink.PaymentProcessing.Infrastructure.Persistence;
+using System.Text.Json;
+using PayLink.Contracts.Audit;
 
 
 namespace PayLink.PaymentProcessing.Application;
@@ -13,7 +15,8 @@ public class PaymentCallbackService(
     IPaymentRepository repo,
     IWalletService wallet,
     IOutboxWriter outbox,
-    ILogger<PaymentCallbackService> logger) : IPaymentCallbackService
+    ILogger<PaymentCallbackService> logger,
+    IAuditLogger? audit = null) : IPaymentCallbackService
 {
     public async Task HandleBillerCallbackAsync(
         Guid paymentId,
@@ -47,6 +50,10 @@ public class PaymentCallbackService(
                 payment.MarkCompleted();
                 payment.SetBillerReference(externalReference);
                 await wallet.CaptureHoldAsync(payment.AccountId, payment.Id, totalAmount, ct);
+
+                Record(AuditActions.PaymentCompleted, payment,
+                    details: new { amount = payment.Amount.Amount, fee = payment.Fee.Amount, biller = payment.BillerCode });
+
                 outbox.Enqueue(
                     new PaymentCompletedEvent(
                         payment.Id,
@@ -65,6 +72,10 @@ public class PaymentCallbackService(
                 payment.SetBillerReference(externalReference);
                 await wallet.ReleaseHoldAsync(payment.AccountId, payment.Id, totalAmount, ct);
                 payment.MarkRefunded();
+
+                Record(AuditActions.PaymentFailed, payment, reason,
+                    new { amount = payment.Amount.Amount, fee = payment.Fee.Amount, biller = payment.BillerCode });
+
                 outbox.Enqueue(
                     new PaymentFailedEvent(
                         payment.Id,
@@ -81,4 +92,15 @@ public class PaymentCallbackService(
 
         await repo.SaveAsync(payment, ct);
     }
+
+    /// <summary>FR-25: money movements are audited with who, when and why.</summary>
+    private void Record(string action, Payment payment, string? reason = null, object? details = null) =>
+        audit?.Record(new AuditRecord(
+            action,
+            AuditEntityTypes.Payment,
+            payment.Id,
+            reason,
+            payment.AccountId,
+            AuditActorKinds.Customer,
+            details is null ? null : JsonSerializer.Serialize(details)));
 }
