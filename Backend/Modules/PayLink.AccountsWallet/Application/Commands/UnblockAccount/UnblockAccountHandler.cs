@@ -2,12 +2,13 @@ using MediatR;
 using PayLink.AccountsWallet.Application.Ports;
 using PayLink.Contracts.Accounts;
 using PayLink.Contracts.Data;
+using PayLink.Contracts.Outbox;
 using PayLink.Shared.Exceptions;
 
 namespace PayLink.AccountsWallet.Application.Commands.UnblockAccount;
 
 internal sealed class UnblockAccountHandler(
-    IAccountRepository accounts, IOutbox outbox, IApplicationDbContext db, TimeProvider clock)
+    IAccountRepository accounts, IOutboxWriter outbox, IApplicationDbContext db, TimeProvider clock)
     : IRequestHandler<UnblockAccountCommand>
 {
     public async Task Handle(UnblockAccountCommand request, CancellationToken ct)

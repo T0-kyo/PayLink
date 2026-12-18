@@ -21,20 +21,13 @@ internal sealed class WalletService(
     public async Task HoldAsync(Guid walletId, Money amount, string reference, CancellationToken ct = default)
     {
         var wallet = await LoadWalletAsync(walletId, ct);
-
-        // Defence in depth: the Fraud chain blocks blocked accounts earlier, but money must
-        // never move on a blocked account even if a caller forgets that check.
-        var account = await accounts.GetByIdAsync(wallet.AccountId, ct)
-                      ?? throw new NotFoundException($"Account {wallet.AccountId} was not found.");
-        account.EnsureNotBlocked();
-
         wallet.Hold(amount, reference, Now);
     }
 
     public async Task ReleaseAsync(Guid walletId, Money amount, string reference, CancellationToken ct = default)
     {
         var wallet = await LoadWalletAsync(walletId, ct);
-        wallet.Release(amount, reference, Now); // allowed on blocked accounts: it returns the customer's own money
+        wallet.Release(amount, reference, Now);
     }
 
     public async Task DebitAsync(Guid walletId, Money amount, string reference, CancellationToken ct = default)
@@ -43,25 +36,81 @@ internal sealed class WalletService(
         wallet.Debit(amount, reference, Now);
     }
 
-    public async Task CreditAsync(
-        Guid walletId, Money amount, string reference, CreditType type = CreditType.Standard, CancellationToken ct = default)
+    public async Task<bool> HoldFundsAsync(
+        Guid accountId,
+        Guid paymentId,
+        decimal amount,
+        CancellationToken ct = default)
     {
-        var wallet = await LoadWalletAsync(walletId, ct);
+        var wallet = await LoadWalletForAccountAsync(accountId, ct);
 
-        if (type == CreditType.Commission)
-            wallet.CreditCommission(amount, reference, Now);
-        else
-            wallet.Credit(amount, reference, Now);
+        var account = await accounts.GetByIdAsync(accountId, ct)
+                      ?? throw new AccountNotFoundException(accountId);
+        account.EnsureNotBlocked();
+
+        try
+        {
+            wallet.Hold(new Money(amount), PaymentReference(paymentId), Now);
+            return true;
+        }
+        catch (InsufficientFundsException)
+        {
+            return false;
+        }
     }
 
-    public async Task<WalletBalance> GetBalanceAsync(Guid walletId, CancellationToken ct = default)
+    public async Task CaptureHoldAsync(
+        Guid accountId,
+        Guid paymentId,
+        decimal amount,
+        CancellationToken ct = default)
+    {
+        var wallet = await LoadWalletForAccountAsync(accountId, ct);
+        wallet.Debit(new Money(amount), PaymentReference(paymentId), Now);
+    }
+
+    public async Task ReleaseHoldAsync(
+        Guid accountId,
+        Guid paymentId,
+        decimal amount,
+        CancellationToken ct = default)
+    {
+        var wallet = await LoadWalletForAccountAsync(accountId, ct);
+        wallet.Release(new Money(amount), PaymentReference(paymentId), Now);
+    }
+
+    public async Task CreditAsync(
+        Guid walletId,
+        Money amount,
+        string reference,
+        CreditType type = CreditType.Standard,
+        CancellationToken ct = default)
     {
         var wallet = await LoadWalletAsync(walletId, ct);
-        var balance = wallet.Balance;
-        return new WalletBalance(balance.Available, balance.Held);
+
+        switch (type)
+        {
+            case CreditType.Standard:
+                wallet.Credit(amount, reference, Now);
+                break;
+            case CreditType.Commission:
+                wallet.CreditCommission(amount, reference, Now);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown wallet credit type.");
+        }
     }
 
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
+
+    private static string PaymentReference(Guid paymentId) => paymentId.ToString("D");
+
+    private async Task<Wallet> LoadWalletForAccountAsync(Guid accountId, CancellationToken ct)
+    {
+        var walletId = await wallets.GetWalletIdByAccountIdAsync(accountId, ct)
+                       ?? throw new NotFoundException($"Wallet for account {accountId} was not found.");
+        return await LoadWalletAsync(walletId, ct);
+    }
 
     private async Task<Wallet> LoadWalletAsync(Guid walletId, CancellationToken ct)
         => await wallets.GetByIdWithEntriesAsync(walletId, ct) ?? throw new WalletNotFoundException(walletId);

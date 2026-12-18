@@ -1,5 +1,8 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using PayLink.Contracts.Fees;
 using PayLink.Contracts.Payments;
+using PayLink.Contracts.Security;
+using PayLink.Shared.Exceptions;
 using PayLink.Contracts.Wallet;
 using PayLink.FeesCommissions.Application.Commands.RecordCommission;
 using PayLink.FeesCommissions.Application.EventHandlers;
@@ -28,12 +31,13 @@ public class RecordCommissionHandlerTests
 {
     private readonly FakeCommissionRepository _commissions = new();
     private readonly FakeWalletService _wallets = new();
+    private readonly FakeOutbox _outbox = new();
     private readonly FakeDbContext _db = new();
     private readonly RecordCommissionHandler _handler;
 
     public RecordCommissionHandlerTests()
         => _handler = new RecordCommissionHandler(
-            _commissions, new CommissionCalculator(Settings()), _wallets, _db,
+            _commissions, new CommissionCalculator(Settings()), _wallets, _outbox, _db,
             new FixedTimeProvider(new DateTimeOffset(Now)), NullLogger<RecordCommissionHandler>.Instance);
 
     [Fact]
@@ -61,6 +65,23 @@ public class RecordCommissionHandlerTests
     }
 
     [Fact]
+    public async Task OUTBOX_enqueues_CommissionRecordedEvent_in_the_same_unit_of_work()
+    {
+        var paymentId = Guid.NewGuid();
+        var agentId = Guid.NewGuid();
+        var agentWalletId = Guid.NewGuid();
+
+        await _handler.Handle(new RecordCommissionCommand(paymentId, agentId, agentWalletId, M(2.50m)), default);
+
+        var evt = _outbox.Of<CommissionRecordedEvent>().Single();
+        Assert.Equal(paymentId, evt.PaymentId);
+        Assert.Equal(agentId, evt.AgentId);
+        Assert.Equal(agentWalletId, evt.AgentWalletId);
+        Assert.Equal(1.00m, evt.CommissionAmount.Amount);
+        Assert.Equal(1, _db.SaveCount); // one save commits commission row + credit + outbox message
+    }
+
+    [Fact]
     public async Task Duplicate_event_delivery_is_ignored_so_the_agent_is_paid_once()
     {
         var command = new RecordCommissionCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), M(2.50m));
@@ -70,6 +91,7 @@ public class RecordCommissionHandlerTests
 
         Assert.Equal(1, _commissions.Items.Count);
         Assert.Equal(1, _wallets.Credits.Count);
+        Assert.Equal(1, _outbox.Events.Count); // no second announcement either
         Assert.Equal(1, _db.SaveCount);
     }
 
@@ -80,6 +102,7 @@ public class RecordCommissionHandlerTests
 
         Assert.Equal(0m, _commissions.Items.Single().CommissionAmount.Amount);
         Assert.Equal(0, _wallets.Credits.Count);
+        Assert.Equal(0, _outbox.Events.Count); // nothing was credited, so nothing to announce
     }
 
     [Fact]
@@ -124,4 +147,45 @@ public class PaymentCompletedEventHandlerTests
 
         Assert.Equal(0, spy.Sent.Count);
     }
+}
+
+/// <summary>AUTHORIZATION: who may read which commissions.</summary>
+public class CommissionAccessPolicyTests
+{
+    private static CommissionAccessPolicy For(FakeCurrentUser user) => new(user);
+
+    [Fact]
+    public void Agent_is_always_restricted_to_their_own_commissions()
+    {
+        var agentId = Guid.NewGuid();
+        var policy = For(FakeCurrentUser.As(PayLinkRoles.Agent, agentId));
+
+        Assert.Equal(agentId, policy.ResolveAgentFilter(null));
+        Assert.Equal(agentId, policy.ResolveAgentFilter(agentId));
+    }
+
+    [Fact]
+    public void Agent_asking_for_another_agents_commissions_gets_403()
+        => Assert.ThrowsAny<ForbiddenException>(
+            () => For(FakeCurrentUser.As(PayLinkRoles.Agent)).ResolveAgentFilter(Guid.NewGuid()));
+
+    [Theory]
+    [InlineData("Support")]
+    [InlineData("Admin")]
+    public void Staff_can_see_everything_or_filter_by_agent(string role)
+    {
+        var policy = For(FakeCurrentUser.As(role));
+        var someAgent = Guid.NewGuid();
+
+        Assert.Equal(null, policy.ResolveAgentFilter(null));
+        Assert.Equal(someAgent, policy.ResolveAgentFilter(someAgent));
+    }
+
+    [Fact]
+    public void Customers_cannot_view_commissions()
+        => Assert.ThrowsAny<ForbiddenException>(() => For(FakeCurrentUser.As(PayLinkRoles.Customer)).ResolveAgentFilter(null));
+
+    [Fact]
+    public void Anonymous_gets_401()
+        => Assert.ThrowsAny<UnauthorizedException>(() => For(FakeCurrentUser.Anonymous()).ResolveAgentFilter(null));
 }

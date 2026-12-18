@@ -3,6 +3,7 @@ using PayLink.AccountsWallet.Domain.Entities;
 using PayLink.AccountsWallet.Domain.Enums;
 using PayLink.AccountsWallet.Domain.Exceptions;
 using PayLink.Contracts.Wallet;
+using PayLink.Shared.Exceptions;
 using PayLink.UnitTests.Support;
 using Xunit;
 using static PayLink.UnitTests.AccountsWallet.TestData;
@@ -20,7 +21,7 @@ public class WalletServiceTests
 
     private Wallet Seed(decimal balance, bool blocked = false)
     {
-        var account = Account.Register("01012345678", "Sara", AccountType.Customer, Now);
+        var account = Account.Register("01012345678", "Sara", AccountType.Customer, "hash", Now);
         if (blocked) account.Block("test");
         var wallet = Wallet.Create(account.Id, "EGP", Now);
         if (balance > 0m) wallet.Credit(M(balance), "topup:seed", Now);
@@ -30,16 +31,16 @@ public class WalletServiceTests
     }
 
     [Fact]
-    public async Task Hold_then_Debit_follows_the_payment_flow()
+    public async Task Hold_then_capture_follows_the_payment_flow()
     {
         var wallet = Seed(1000m);
+        var paymentId = Guid.NewGuid();
 
-        await _service.HoldAsync(wallet.Id, M(352.50m), "payment:1");
-        await _service.DebitAsync(wallet.Id, M(352.50m), "payment:1");
+        Assert.True(await _service.HoldFundsAsync(wallet.AccountId, paymentId, 352.50m));
+        await _service.CaptureHoldAsync(wallet.AccountId, paymentId, 352.50m);
 
-        var balance = await _service.GetBalanceAsync(wallet.Id);
-        Assert.Equal(647.50m, balance.Available.Amount);
-        Assert.Equal(0m, balance.Held.Amount);
+        Assert.Equal(647.50m, wallet.Available.Amount);
+        Assert.Equal(0m, wallet.Held.Amount);
     }
 
     [Fact]
@@ -47,25 +48,40 @@ public class WalletServiceTests
     {
         var wallet = Seed(1000m, blocked: true);
 
-        await Assert.ThrowsAnyAsync<AccountBlockedException>(() => _service.HoldAsync(wallet.Id, M(10m), "payment:1"));
+        await Assert.ThrowsAnyAsync<AccountBlockedException>(
+            () => _service.HoldFundsAsync(wallet.AccountId, Guid.NewGuid(), 10m));
         Assert.Equal(1000m, wallet.Available.Amount);
+    }
+
+    [Fact]
+    public async Task Hold_with_insufficient_funds_returns_false_without_changing_the_balance()
+    {
+        var wallet = Seed(50m);
+
+        var held = await _service.HoldFundsAsync(wallet.AccountId, Guid.NewGuid(), 100m);
+
+        Assert.False(held);
+        Assert.Equal(50m, wallet.Available.Amount);
+        Assert.Equal(0m, wallet.Held.Amount);
     }
 
     [Fact]
     public async Task Release_is_still_allowed_on_a_blocked_account()
     {
         var wallet = Seed(1000m);
-        await _service.HoldAsync(wallet.Id, M(100m), "payment:1");
+        var paymentId = Guid.NewGuid();
+        await _service.HoldFundsAsync(wallet.AccountId, paymentId, 100m);
         _accounts.Items.Single().Block("fraud review");
 
-        await _service.ReleaseAsync(wallet.Id, M(100m), "payment:1");
+        await _service.ReleaseHoldAsync(wallet.AccountId, paymentId, 100m);
 
         Assert.Equal(1000m, wallet.Available.Amount);
     }
 
     [Fact]
-    public async Task Unknown_wallet_is_a_WalletNotFoundException()
-        => await Assert.ThrowsAnyAsync<WalletNotFoundException>(() => _service.HoldAsync(Guid.NewGuid(), M(10m), "x"));
+    public async Task Account_without_a_wallet_throws_not_found()
+        => await Assert.ThrowsAnyAsync<NotFoundException>(
+            () => _service.HoldFundsAsync(Guid.NewGuid(), Guid.NewGuid(), 10m));
 
     [Fact]
     public async Task Commission_credit_is_written_as_a_Commission_entry()

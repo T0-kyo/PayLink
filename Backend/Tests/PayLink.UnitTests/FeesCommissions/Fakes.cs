@@ -77,14 +77,27 @@ internal sealed class FakeWalletService : IWalletService
 {
     public List<(Guid WalletId, Money Amount, string Reference, CreditType Type)> Credits { get; } = new();
 
+    public Task<bool> HoldFundsAsync(Guid accountId, Guid paymentId, decimal amount, CancellationToken ct = default)
+        => throw new NotSupportedException();
+
+    public Task CaptureHoldAsync(Guid accountId, Guid paymentId, decimal amount, CancellationToken ct = default)
+        => throw new NotSupportedException();
+
+    public Task ReleaseHoldAsync(Guid accountId, Guid paymentId, decimal amount, CancellationToken ct = default)
+        => throw new NotSupportedException();
+
+    public Task HoldAsync(Guid walletId, Money amount, string reference, CancellationToken ct = default)
+        => throw new NotSupportedException();
+
+    public Task ReleaseAsync(Guid walletId, Money amount, string reference, CancellationToken ct = default)
+        => throw new NotSupportedException();
+
+    public Task DebitAsync(Guid walletId, Money amount, string reference, CancellationToken ct = default)
+        => throw new NotSupportedException();
+
     public Task CreditAsync(Guid walletId, Money amount, string reference, CreditType type = CreditType.Standard, CancellationToken ct = default)
     {
         Credits.Add((walletId, amount, reference, type));
         return Task.CompletedTask;
     }
-
-    public Task HoldAsync(Guid walletId, Money amount, string reference, CancellationToken ct = default) => throw new NotSupportedException();
-    public Task ReleaseAsync(Guid walletId, Money amount, string reference, CancellationToken ct = default) => throw new NotSupportedException();
-    public Task DebitAsync(Guid walletId, Money amount, string reference, CancellationToken ct = default) => throw new NotSupportedException();
-    public Task<WalletBalance> GetBalanceAsync(Guid walletId, CancellationToken ct = default) => throw new NotSupportedException();
 }

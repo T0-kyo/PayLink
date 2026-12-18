@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.Extensions.Logging;
 using PayLink.Contracts.Data;
+using PayLink.Contracts.Outbox;
 using PayLink.Contracts.Fees;
 using PayLink.Contracts.Wallet;
 using PayLink.FeesCommissions.Application.Ports;
@@ -18,7 +19,7 @@ internal sealed class RecordCommissionHandler(
     ICommissionRepository commissions,
     CommissionCalculator calculator,
     IWalletService walletService,
-    IOutbox outbox,
+    IOutboxWriter outbox,
     IApplicationDbContext db,
     TimeProvider clock,
     ILogger<RecordCommissionHandler> logger) : IRequestHandler<RecordCommissionCommand>

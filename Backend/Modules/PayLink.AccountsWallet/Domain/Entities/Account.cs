@@ -60,7 +60,7 @@ public sealed class Account : BaseEntity
     {
         if (string.IsNullOrWhiteSpace(reason))
             throw new DomainException("A reason is required to block an account.");
-
+        EnsureNotBlocked();
         IsBlocked = true;
         BlockReason = reason.Trim();
     }

@@ -1,11 +1,21 @@
 using PayLink.Contracts.Fees;
 using PayLink.Contracts.Wallet;
+using PayLink.Shared.ValueObjects;
 
 
 namespace PayLink.PaymentProcessing.Infrastructure.Adapters;
 
 public class StubWallet : IWalletService
 {
+    public Task HoldAsync(Guid walletId, Money amount, string reference, CancellationToken ct = default) =>
+        Task.CompletedTask;
+
+    public Task ReleaseAsync(Guid walletId, Money amount, string reference, CancellationToken ct = default) =>
+        Task.CompletedTask;
+
+    public Task DebitAsync(Guid walletId, Money amount, string reference, CancellationToken ct = default) =>
+        Task.CompletedTask;
+
     public Task<bool> HoldFundsAsync(Guid accountId, Guid paymentId, decimal amount, CancellationToken ct = default) =>
         Task.FromResult(true);
 
@@ -13,6 +23,14 @@ public class StubWallet : IWalletService
         Task.CompletedTask;
 
     public Task ReleaseHoldAsync(Guid accountId, Guid paymentId, decimal amount, CancellationToken ct = default) =>
+        Task.CompletedTask;
+
+    public Task CreditAsync(
+        Guid walletId,
+        Money amount,
+        string reference,
+        CreditType type = CreditType.Standard,
+        CancellationToken ct = default) =>
         Task.CompletedTask;
 }
 

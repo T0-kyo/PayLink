@@ -12,9 +12,9 @@ namespace PayLink.AccountsWallet.Domain.Enums;
 /// </summary>
 public enum LedgerEntryType
 {
-    Credit = 0,
-    Debit = 1,
-    Hold = 2,
-    Release = 3,
-    Commission = 4
+    Credit = 0, // available +amount
+    Debit = 1, // held −amount
+    Hold = 2, // available −amount, held +amount
+    Release = 3, // available +amount, held −amount
+    Commission = 4 // available +amount
 }

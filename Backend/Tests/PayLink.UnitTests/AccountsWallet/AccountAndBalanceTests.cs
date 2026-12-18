@@ -13,7 +13,7 @@ public class AccountTests
     [Fact]
     public void FR1_new_account_starts_Basic_and_unblocked()
     {
-        var account = Account.Register(" 01012345678 ", " Sara ", AccountType.Customer, Now);
+        var account = Account.Register(" 01012345678 ", " Sara ", AccountType.Customer, "hash", Now);
 
         Assert.Equal(VerificationLevel.Basic, account.VerificationLevel);
         Assert.False(account.IsBlocked);
@@ -24,7 +24,7 @@ public class AccountTests
     [Fact]
     public void FR2_upgrade_makes_the_account_Verified_and_is_idempotent()
     {
-        var account = Account.Register("01012345678", "Sara", AccountType.Customer, Now);
+        var account = Account.Register("01012345678", "Sara", AccountType.Customer, "hash", Now);
 
         account.UpgradeToVerified();
         account.UpgradeToVerified();
@@ -35,7 +35,7 @@ public class AccountTests
     [Fact]
     public void FR21_block_needs_a_reason_and_blocks_money_movement()
     {
-        var account = Account.Register("01012345678", "Sara", AccountType.Customer, Now);
+        var account = Account.Register("01012345678", "Sara", AccountType.Customer, "hash", Now);
 
         Assert.ThrowsAny<DomainException>(() => account.Block(" "));
 
@@ -52,7 +52,7 @@ public class AccountTests
     [InlineData("", "Sara")]
     [InlineData("01012345678", "")]
     public void Registration_requires_phone_and_name(string phone, string name)
-        => Assert.ThrowsAny<DomainException>(() => Account.Register(phone, name, AccountType.Customer, Now));
+        => Assert.ThrowsAny<DomainException>(() => Account.Register(phone, name, AccountType.Customer, "hash", Now));
 }
 
 public class WalletDomainServiceTests

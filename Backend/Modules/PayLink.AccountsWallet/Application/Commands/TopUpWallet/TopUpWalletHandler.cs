@@ -8,6 +8,7 @@ using PayLink.AccountsWallet.Domain.Entities;
 using PayLink.AccountsWallet.Domain.Enums;
 using PayLink.AccountsWallet.Domain.Exceptions;
 using PayLink.Contracts.Data;
+using PayLink.Contracts.Outbox;
 using PayLink.Contracts.Wallet;
 using PayLink.Shared.Exceptions;
 using PayLink.Shared.ValueObjects;
@@ -26,7 +27,7 @@ internal sealed class TopUpWalletHandler(
     ITopUpRepository topUps,
     ICardPaymentGateway cardGateway,
     AccessGuard guard,
-    IOutbox outbox,
+    IOutboxWriter outbox,
     IApplicationDbContext db,
     IOptions<AccountsWalletSettings> options,
     TimeProvider clock) : IRequestHandler<TopUpWalletCommand, TopUpResultDto>

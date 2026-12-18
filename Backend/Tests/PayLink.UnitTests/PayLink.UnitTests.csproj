@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Modules\PayLink.PaymentProcessing\PayLink.PaymentProcessing.csproj" />
+    <ProjectReference Include="..\..\Modules\PayLink.AccountsWallet\PayLink.AccountsWallet.csproj" />
     <ProjectReference Include="..\..\PayLink.Shared\PayLink.Shared.csproj" />
     <ProjectReference Include="..\..\PayLink.Contracts\PayLink.Contracts.csproj" />
     <ProjectReference Include="..\..\Modules\PayLink.BillerIntegration\PayLink.BillerIntegration.csproj" />

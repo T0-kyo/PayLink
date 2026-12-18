@@ -6,6 +6,7 @@ using PayLink.AccountsWallet.Application.Settings;
 using PayLink.AccountsWallet.Domain.Entities;
 using PayLink.Contracts.Accounts;
 using PayLink.Contracts.Data;
+using PayLink.Contracts.Outbox;
 using PayLink.Shared.Exceptions;
 
 namespace PayLink.AccountsWallet.Application.Commands.RegisterAccount;
@@ -14,7 +15,7 @@ internal sealed class RegisterAccountHandler(
     IAccountRepository accounts,
     IWalletRepository wallets,
     IPasswordHasher passwordHasher,
-    IOutbox outbox,
+    IOutboxWriter outbox,
     IApplicationDbContext db,
     IOptions<AccountsWalletSettings> options,
     TimeProvider clock) : IRequestHandler<RegisterAccountCommand, Guid>
