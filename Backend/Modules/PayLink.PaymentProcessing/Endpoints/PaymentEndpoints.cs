@@ -15,6 +15,13 @@ public record CreatePaymentRequest(
     decimal Amount);
 
 public record SubmitRefundRequest(string Reason);
+
+public record InquireBillRequest(
+    Guid AccountId,
+    string BillerCode,
+    string CustomerReference);
+
+public record SubmitRefundRequest(Guid AccountId, string Reason);
 public record ReviewRefundRequest(bool Approved, string? Notes);
 
 public static class PaymentEndpoints
@@ -23,20 +30,24 @@ public static class PaymentEndpoints
 
     public static IEndpointRouteBuilder MapPaymentProcessingEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/payments/inquiry", async (
-            string billerCode,
-            string customerReference,
-            ICurrentUser currentUser,
+        app.MapPost("/api/payments/inquiry", async (
+            [FromBody] InquireBillRequest request,
             IMediator mediator,
             CancellationToken ct) =>
         {
-            var accountId = RequireAccountId(currentUser);
-            var inquiry = await mediator.Send(new InquireBillQuery(billerCode, customerReference, accountId), ct);
-            return Results.Ok(inquiry);
+            var result = await mediator.Send(
+                new InquireBillQuery(request.AccountId, request.BillerCode, request.CustomerReference),
+                ct);
+
+            return Results.Ok(new
+            {
+                billAmount = result.BillAmount.Amount,
+                fee = result.Fee.Amount,
+                total = result.Total.Amount
+            });
         })
-        .RequireAuthorization(PayLinkPolicies.Authenticated)
         .WithName("InquireBill")
-        .WithSummary("FR-8: query a live biller for the amount due and preview the service fee and total.");
+        .RequireAuthorization(PayLinkPolicies.Authenticated);
 
         app.MapPost("/api/payments", async (
             [FromHeader(Name = IdempotencyHeader)] string? idempotencyKey,
@@ -62,21 +73,9 @@ public static class PaymentEndpoints
                 CustomerReference: request.CustomerReference,
                 Amount: request.Amount);
 
-            var payment = await mediator.Send(command, ct);
+            var result = await mediator.Send(command, ct);
 
-            return Results.Ok(new
-            {
-                payment.Id,
-                payment.AccountId,
-                payment.BillerCode,
-                payment.CustomerReference,
-                Amount = payment.Amount.Amount,
-                Fee = payment.Fee.Amount,
-                Total = payment.Amount.Amount + payment.Fee.Amount,
-                payment.BillerReference,
-                Status = payment.Status.ToString(),
-                payment.FailureReason
-            });
+            return Results.Ok(result);
         })
         .RequireAuthorization(PayLinkPolicies.Authenticated)
         .WithName("ProcessPayment")

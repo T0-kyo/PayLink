@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using PayLink.Contracts.Accounts;
+using PayLink.Contracts.Billers;
 using PayLink.Contracts.Data;
 using PayLink.PaymentProcessing.Domain;
 using PayLink.PaymentProcessing.Domain.Fraud;
@@ -11,13 +12,20 @@ namespace PayLink.PaymentProcessing.Application;
 public class ProcessPaymentHandler(
     PaymentOrchestrator orchestrator,
     IApplicationDbContext db,
-    IAccountLookupService accountLookup)
-    : IRequestHandler<ProcessPaymentCommand, Payment>
+    IAccountLookupService accountLookup,
+    IBillerCatalogService billerCatalog)
+    : IRequestHandler<ProcessPaymentCommand, ProcessPaymentResult>
 {
-    public async Task<Payment> Handle(ProcessPaymentCommand request, CancellationToken ct)
+    public async Task<ProcessPaymentResult> Handle(ProcessPaymentCommand request, CancellationToken ct)
     {
         var account = await accountLookup.GetByIdAsync(request.AccountId, ct)
             ?? throw new NotFoundException($"Account {request.AccountId} was not found.");
+            
+        await billerCatalog.EnsurePaymentAllowedAsync(
+            request.BillerCode,
+            request.Amount,
+            request.CustomerReference,
+            ct);
 
         var now = DateTime.UtcNow;
         var oneMinuteAgo = now.AddMinutes(-1);
@@ -45,6 +53,7 @@ public class ProcessPaymentHandler(
             spentToday,
             request.Amount.Amount);
 
-        return await orchestrator.ProcessAsync(request, fraudContext, ct);
+        var payment = await orchestrator.ProcessAsync(request, fraudContext, ct);
+        return ProcessPaymentResult.FromPayment(payment);
     }
 }

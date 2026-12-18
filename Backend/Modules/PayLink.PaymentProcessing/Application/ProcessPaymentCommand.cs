@@ -1,6 +1,5 @@
 using MediatR;
 using PayLink.Contracts.Idempotency;
-using PayLink.PaymentProcessing.Domain;
 using PayLink.Shared.ValueObjects;
 
 namespace PayLink.PaymentProcessing.Application;
@@ -10,5 +9,7 @@ public record ProcessPaymentCommand(
     Guid AccountId,
     string BillerCode,
     string CustomerReference,
-    Money Amount)
-    : IRequest<Payment>, IIdempotentCommand;
+    Money Amount,
+    bool IsAccountBlocked = false,
+    bool IsVerified = true)
+    : IRequest<ProcessPaymentResult>, IIdempotentCommand;
