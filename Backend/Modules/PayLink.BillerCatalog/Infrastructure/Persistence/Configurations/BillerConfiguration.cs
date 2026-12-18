@@ -50,7 +50,7 @@ public class BillerConfiguration : IEntityTypeConfiguration<Biller>
                 Id = Guid.Parse("11111111-1111-1111-1111-111111111111"),
                 Code = "ELECTRO",
                 Name = "Electricity",
-                ApiVersion = "v1",
+                ApiVersion = "v2",
                 MinAmount = new Money(5m),
                 MaxAmount = new Money(10000m),
                 RequiredFieldsJson = "[{\"name\":\"meterNumber\",\"label\":\"Meter Number\",\"required\":true}]",

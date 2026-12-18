@@ -1,5 +1,10 @@
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Extensions.Options;
 using Moq;
+using PayLink.BillerIntegration.Configuration;
 using PayLink.BillerIntegration.Domain.Exceptions;
 using PayLink.BillerIntegration.Infrastructure.Adapters;
 using PayLink.Contracts.Billers;
@@ -11,22 +16,37 @@ namespace PayLink.UnitTests.BillerIntegration;
 
 public class ElectroCoAdapterTests
 {
+    private const string TestSigningSecret = "test-electroco-v2-secret-key-32b";
+
     [Fact]
-    public async Task InquireAsync_WhenApiReturnsValidJson_ReturnsBillAmount()
+    public async Task InquireAsync_WhenApiReturnsV2PiastersJson_SignsRequestAndReturnsMoneyInPounds()
     {
         // Arrange
         var mockHttp = new MockHttpMessageHandler();
-        mockHttp.When("http://localhost:5001/api/inquiry/METER-123")
-                .Respond("application/json", "{ \"billAmount\": 350.00 }");
-        var adapter = CreateAdapter(mockHttp);
+        string? capturedSignature = null;
+        mockHttp.When(HttpMethod.Get, "http://localhost:5001/api/inquiry/METER-123")
+                .Respond(req =>
+                {
+                    capturedSignature = req.Headers.TryGetValues("X-Signature", out var values)
+                        ? values.SingleOrDefault()
+                        : null;
 
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(
+                            "{ \"meter_no\": \"METER-123\", \"amount_piasters\": 35050 }",
+                            Encoding.UTF8,
+                            "application/json")
+                    };
+                });
+        var adapter = CreateAdapter(mockHttp);
 
         // Act
         var result = await adapter.InquireAsync("METER-123");
 
-
         // Assert
-        Assert.Equal(new Money(350.00m), result);
+        Assert.Equal(new Money(350.50m), result);
+        Assert.Equal(ComputeSignature("GET:/api/inquiry/METER-123"), capturedSignature);
     }
 
     [Fact]
@@ -38,10 +58,8 @@ public class ElectroCoAdapterTests
                 .Respond(HttpStatusCode.NotFound);
         var adapter = CreateAdapter(mockHttp);
 
-
         // Act
         var task = adapter.InquireAsync("INVALID");
-
 
         // Assert
         await Assert.ThrowsAsync<BillerInquiryFailedException>(() => task);
@@ -56,10 +74,8 @@ public class ElectroCoAdapterTests
                 .Respond(HttpStatusCode.InternalServerError);
         var adapter = CreateAdapter(mockHttp);
 
-
         // Act
         var task = adapter.InquireAsync("METER-123");
-
 
         // Assert
         await Assert.ThrowsAsync<BillerServiceUnavailableException>(() => task);
@@ -75,32 +91,53 @@ public class ElectroCoAdapterTests
         var mockHttp = new MockHttpMessageHandler();
         var adapter = CreateAdapter(mockHttp);
 
-
         // Act
         var task = adapter.InquireAsync(invalidRef!);
-
 
         // Assert
         await Assert.ThrowsAsync<BillerValidationException>(() => task);
     }
 
     [Fact]
-    public async Task PayAsync_WhenBillerReturnsSuccess_ReturnsCompletedResult()
+    public async Task PayAsync_WhenCalled_SendsV2MeterNoIntegerPiastersAndXSignature()
     {
         // Arrange
+        var paymentId = Guid.NewGuid();
         var mockHttp = new MockHttpMessageHandler();
+        string? capturedBody = null;
+        string? capturedSignature = null;
+
         mockHttp.When(HttpMethod.Post, "http://localhost:5001/api/pay")
-                .Respond("application/json", "{ \"status\": \"Paid\", \"transactionId\": \"EXT-12345\" }");
+                .Respond(async req =>
+                {
+                    capturedBody = await req.Content!.ReadAsStringAsync();
+                    capturedSignature = req.Headers.TryGetValues("X-Signature", out var values)
+                        ? values.SingleOrDefault()
+                        : null;
+
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(
+                            "{ \"status\": \"Paid\", \"transaction_id\": \"EXT-12345\" }",
+                            Encoding.UTF8,
+                            "application/json")
+                    };
+                });
         var adapter = CreateAdapter(mockHttp);
 
-
         // Act
-        var result = await adapter.PayAsync(Guid.NewGuid(), "METER-123", new Money(350.00m));
-
+        var result = await adapter.PayAsync(paymentId, "METER-123", new Money(350.25m));
 
         // Assert
         Assert.Equal(BillerPaymentOutcome.Completed, result.Outcome);
         Assert.Equal("EXT-12345", result.ExternalReference);
+        Assert.NotNull(capturedBody);
+        Assert.Equal(ComputeSignature(capturedBody!), capturedSignature);
+
+        using var doc = JsonDocument.Parse(capturedBody!);
+        Assert.Equal("METER-123", doc.RootElement.GetProperty("meter_no").GetString());
+        Assert.Equal(35025L, doc.RootElement.GetProperty("amount_piasters").GetInt64());
+        Assert.Equal(paymentId.ToString(), doc.RootElement.GetProperty("reference").GetString());
     }
 
     [Fact]
@@ -112,10 +149,8 @@ public class ElectroCoAdapterTests
                 .Respond(HttpStatusCode.InternalServerError);
         var adapter = CreateAdapter(mockHttp);
 
-
         // Act
         var result = await adapter.PayAsync(Guid.NewGuid(), "METER-123", new Money(350.00m));
-
 
         // Assert
         Assert.Equal(BillerPaymentOutcome.Failed, result.Outcome);
@@ -131,10 +166,8 @@ public class ElectroCoAdapterTests
                 .Respond(HttpStatusCode.NotFound);
         var adapter = CreateAdapter(mockHttp);
 
-
         // Act
         var result = await adapter.PayAsync(Guid.NewGuid(), "METER-123", new Money(350.00m));
-
 
         // Assert
         Assert.Equal(BillerPaymentOutcome.Failed, result.Outcome);
@@ -156,10 +189,8 @@ public class ElectroCoAdapterTests
         var adapter = CreateAdapter(mockHttp);
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
 
-
         // Act
         var result = await adapter.PayAsync(Guid.NewGuid(), "METER-123", new Money(350.00m), cts.Token);
-
 
         // Assert
         Assert.Equal(BillerPaymentOutcome.Unknown, result.Outcome);
@@ -175,31 +206,42 @@ public class ElectroCoAdapterTests
         var mockHttp = new MockHttpMessageHandler();
         var adapter = CreateAdapter(mockHttp);
 
-
         // Act
         var task = adapter.PayAsync(Guid.NewGuid(), invalidRef!, new Money(invalidAmount));
-
 
         // Assert
         await Assert.ThrowsAsync<BillerValidationException>(() => task);
     }
 
     [Fact]
-    public async Task GetSettlementFileAsync_WhenCalled_ReturnsCsvString()
+    public async Task GetSettlementFileAsync_WhenCalled_SignsRequestAndReturnsCsvString()
     {
         // Arrange
         var mockHttp = new MockHttpMessageHandler();
+        string? capturedSignature = null;
         mockHttp.When("http://localhost:5001/api/settlement/2026-12-12")
-                .Respond("text/csv", "Reference,MeterNumber,Amount,Status\nEXT-1111,12345,350.00,Paid");
-        var adapter = CreateAdapter(mockHttp);
+                .Respond(req =>
+                {
+                    capturedSignature = req.Headers.TryGetValues("X-Signature", out var values)
+                        ? values.SingleOrDefault()
+                        : null;
 
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(
+                            "Reference,MeterNumber,Amount,Status\nEXT-1111,12345,350.00,Paid",
+                            Encoding.UTF8,
+                            "text/csv")
+                    };
+                });
+        var adapter = CreateAdapter(mockHttp);
 
         // Act
         var result = await adapter.GetSettlementFileAsync(new DateTime(2026, 12, 12));
 
-
         // Assert
         Assert.Contains("EXT-1111", result);
+        Assert.Equal(ComputeSignature("GET:/api/settlement/2026-12-12"), capturedSignature);
     }
 
     [Fact]
@@ -211,10 +253,8 @@ public class ElectroCoAdapterTests
                 .Respond(HttpStatusCode.NotFound);
         var adapter = CreateAdapter(mockHttp);
 
-
         // Act
         var task = adapter.GetSettlementFileAsync(new DateTime(2026, 12, 12));
-
 
         // Assert
         await Assert.ThrowsAsync<BillerSettlementFailedException>(() => task);
@@ -229,13 +269,18 @@ public class ElectroCoAdapterTests
                 .Respond(HttpStatusCode.InternalServerError);
         var adapter = CreateAdapter(mockHttp);
 
-
         // Act
         var task = adapter.GetSettlementFileAsync(new DateTime(2026, 12, 12));
 
-
         // Assert
         await Assert.ThrowsAsync<BillerServiceUnavailableException>(() => task);
+    }
+
+    private static string ComputeSignature(string payload)
+    {
+        var key = Encoding.UTF8.GetBytes(TestSigningSecret);
+        var data = Encoding.UTF8.GetBytes(payload);
+        return Convert.ToHexStringLower(HMACSHA256.HashData(key, data));
     }
 
     private ElectroCoAdapter CreateAdapter(MockHttpMessageHandler mockHttp)
@@ -246,6 +291,11 @@ public class ElectroCoAdapterTests
         var mockHttpClientFactory = new Mock<IHttpClientFactory>();
         mockHttpClientFactory.Setup(x => x.CreateClient(It.IsAny<string>())).Returns(client);
 
-        return new ElectroCoAdapter(mockHttpClientFactory.Object);
+        var settings = Options.Create(new BillerSettings
+        {
+            ElectroCoSigningSecret = TestSigningSecret
+        });
+
+        return new ElectroCoAdapter(mockHttpClientFactory.Object, settings);
     }
 }

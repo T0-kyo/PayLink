@@ -24,4 +24,7 @@ public class BillerSettings
 
     [Required]
     public string CallbackUrl { get; set; } = string.Empty;
+
+    [Required]
+    public string ElectroCoSigningSecret { get; set; } = "electroco-v2-dev-secret";
 }
