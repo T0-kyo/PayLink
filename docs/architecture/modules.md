@@ -19,3 +19,9 @@ This document defines exactly what each module is responsible for and which data
 These tables are managed by the Core Infrastructure and are shared across the system. Modules do not create or manage them directly.
 *   `OUTBOX_MESSAGES`: The persistent queue for integration events.
 *   `IDEMPOTENCY_KEYS`: Deduplication records for idempotent commands.
+
+## Integration Status Notes
+*   **Accounts & Wallet → Payment Processing & Fees/Commissions:** Wired to the real `WalletService` (`IWalletService`, `IWalletCreditService`), `FeeCalculator` (`IFeeCalculator`), and `AccountLookupService` (`IAccountLookupService`, returning `AccountId`, `WalletId`, `Role`, `IsBlocked`, `IsVerified`). `StubWallet` and `StubFeeCalculator` registrations have been removed from `PaymentProcessingModule`.
+*   **Notifications contact lookup:** **Not yet wired / module not present.** There is currently no `PayLink.Notifications` module in this repository; once it is added, it should consume `IAccountLookupService` (extended with phone/contact projection) instead of using any stub lookup.
+*   **Endpoint Authorization:** Host uses JWT Bearer auth with an authenticated fallback policy (`FallbackPolicy`). Anonymous exceptions are explicitly marked with `.AllowAnonymous()`: `GET /health`, `GET /`, `POST /api/accounts-wallet/auth/login`, `POST /api/accounts-wallet/accounts` (public customer self-registration), and `POST /api/billers/callback` (FR-14 external asynchronous webhook callback from TopUpNet).
+*   **Migrations:** `docker-compose.yml` enables `Database__ApplyMigrationsOnStartup=true`, so `PayLink.Host` runs `db.Database.MigrateAsync()` before hosted seeders and background workers start.

@@ -27,9 +27,18 @@ services:
     restart: unless-stopped
     ports:
       - "${CORE_API_PORT:-8080}:8080"
+    env_file:
+      - path: .env
+        required: false
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      Database__ApplyMigrationsOnStartup: "true"
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-paylink_db};Username=${POSTGRES_USER:-paylink};Password=${POSTGRES_PASSWORD:-paylink_dev_secret}"
+      Jwt__SigningKey: "${Jwt__SigningKey:?Set Jwt__SigningKey in .env (at least 32 characters)}"
+      AccountsWallet__BootstrapAdminPhone: "${AccountsWallet__BootstrapAdminPhone:-}"
+      AccountsWallet__BootstrapAdminName: "${AccountsWallet__BootstrapAdminName:-}"
+      AccountsWallet__BootstrapAdminPassword: "${AccountsWallet__BootstrapAdminPassword:-}"
+      DemoSeed__Enabled: "${DemoSeed__Enabled:-false}"
       Billers__ElectroCoBaseUrl: "http://mock-electroco:8080"
       Billers__AquaCoBaseUrl: "http://mock-aquaco:8080"
       Billers__TopUpNetBaseUrl: "http://mock-topupnet:8080"
@@ -46,7 +55,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 10s
+      start_period: 20s
 
   mock-electroco:
     container_name: mock-electroco

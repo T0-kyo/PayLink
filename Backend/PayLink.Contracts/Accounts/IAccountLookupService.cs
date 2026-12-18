@@ -1,7 +1,12 @@
 namespace PayLink.Contracts.Accounts;
 
 /// <summary>Read-only projection of an account and its wallet for cross-module coordination.</summary>
-public sealed record AccountWalletSummary(Guid AccountId, Guid WalletId, string Role, bool IsBlocked);
+public sealed record AccountWalletSummary(
+    Guid AccountId,
+    Guid WalletId,
+    string Role,
+    bool IsBlocked,
+    bool IsVerified = false);
 
 /// <summary>
 /// Cross-module port exposed by Accounts &amp; Wallet so other modules (e.g., Fees &amp; Commissions)

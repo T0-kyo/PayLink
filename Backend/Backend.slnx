@@ -1,6 +1,8 @@
 <Solution>
   <Folder Name="/Modules/">
+    <Project Path="Modules/PayLink.AccountsWallet/PayLink.AccountsWallet.csproj" />
     <Project Path="Modules/PayLink.BillerIntegration/PayLink.BillerIntegration.csproj" />
+    <Project Path="Modules/PayLink.FeesCommissions/PayLink.FeesCommissions.csproj" />
     <Project Path="Modules/PayLink.PaymentProcessing/PayLink.PaymentProcessing.csproj" />
   </Folder>
   <Folder Name="/Tests/">

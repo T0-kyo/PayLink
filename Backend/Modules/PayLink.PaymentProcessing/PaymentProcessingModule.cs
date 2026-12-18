@@ -1,13 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using PayLink.Contracts.Billers;
-using PayLink.Contracts.Fees;
 using PayLink.Contracts.Payments;
-using PayLink.Contracts.Wallet;
 using PayLink.PaymentProcessing.Application;
 using PayLink.PaymentProcessing.Configurations;
 using PayLink.PaymentProcessing.Domain.Fraud;
-using PayLink.PaymentProcessing.Infrastructure.Adapters;
 using PayLink.PaymentProcessing.Infrastructure.BackgroundServices;
 using PayLink.PaymentProcessing.Infrastructure.Persistence;
 
@@ -18,21 +14,19 @@ public static class PaymentProcessingModule
 {
     public static IServiceCollection AddPaymentProcessing(this IServiceCollection services)
     {
-        // 1. Register MediatR Handlers in this assembly
-        services.AddMediatR(cfg =>
-            cfg.RegisterServicesFromAssembly(typeof(PaymentProcessingModule).Assembly));
+        // MediatR handlers are registered by the Host's assembly scan.
 
-        // 2. Bind FraudSettings from appsettings.json ("FraudSettings" section)
+        // 1. Bind FraudSettings from appsettings.json ("FraudSettings" section)
         services.AddOptions<FraudSettings>()
             .BindConfiguration(FraudSettings.SectionName);
 
-        // 3. Bind UnknownRetrySettings ("UnknownRetry" section) — fail fast if missing/invalid
+        // 2. Bind UnknownRetrySettings ("UnknownRetry" section) — fail fast if missing/invalid
         services.AddOptions<UnknownRetrySettings>()
             .BindConfiguration(UnknownRetrySettings.SectionName)
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        // 4. Fraud Chain of Responsibility using IOptions<FraudSettings>
+        // 3. Fraud Chain of Responsibility using IOptions<FraudSettings>
         services.AddScoped<IFraudCheckHandler>(sp =>
         {
             var settings = sp.GetRequiredService<IOptions<FraudSettings>>().Value;
@@ -47,16 +41,14 @@ public static class PaymentProcessingModule
             return blocked;
         });
 
-        // 5. Persistence & Stubs
+        // 4. Persistence (real IWalletService & IFeeCalculator come from AccountsWallet & FeesCommissions)
         services.AddScoped<IPaymentRepository, EfPaymentRepository>();
-        services.AddScoped<IWalletService, StubWallet>();
-        services.AddScoped<IFeeCalculator, StubFeeCalculator>();
 
-        // 6. Orchestrator & Callback service
+        // 5. Orchestrator & Callback service
         services.AddScoped<PaymentOrchestrator>();
         services.AddScoped<IPaymentCallbackService, PaymentCallbackService>();
 
-        // 7. Background worker for Unknown payment retries (1m / 5m / 15m)
+        // 6. Background worker for Unknown payment retries (1m / 5m / 15m)
         services.AddHostedService<UnknownPaymentRetryService>();
 
         return services;

@@ -23,7 +23,7 @@ public class ReviewRefundHandler(
     {
         var refund = await db.Set<RefundRequest>()
             .FirstOrDefaultAsync(r => r.Id == request.RefundRequestId, ct)
-            ?? throw new DomainException("Refund request not found.");
+            ?? throw new NotFoundException("Refund request not found.");
 
         if (request.Approved)
         {
@@ -31,7 +31,7 @@ public class ReviewRefundHandler(
 
             var payment = await db.Set<Payment>()
                 .FirstOrDefaultAsync(p => p.Id == refund.PaymentId, ct)
-                ?? throw new DomainException("Associated payment not found.");
+                ?? throw new NotFoundException("Associated payment not found.");
 
             payment.MarkRefunded();
 

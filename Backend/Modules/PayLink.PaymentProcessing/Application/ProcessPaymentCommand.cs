@@ -10,7 +10,5 @@ public record ProcessPaymentCommand(
     Guid AccountId,
     string BillerCode,
     string CustomerReference,
-    Money Amount,
-    bool IsAccountBlocked = false,
-    bool IsVerified = true)
+    Money Amount)
     : IRequest<Payment>, IIdempotentCommand;

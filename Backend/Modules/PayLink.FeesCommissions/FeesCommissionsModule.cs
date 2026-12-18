@@ -14,6 +14,7 @@ using PayLink.FeesCommissions.Application.Services;
 using PayLink.FeesCommissions.Application.Settings;
 using PayLink.FeesCommissions.Domain.Factories;
 using PayLink.FeesCommissions.Infrastructure.Persistence.Repositories;
+using PayLink.FeesCommissions.Infrastructure.Seeding;
 
 namespace PayLink.FeesCommissions;
 
@@ -46,6 +47,8 @@ public static class FeesCommissionsModule
         // Public contract exposed to other modules (via PayLink.Contracts only)
         services.AddScoped<FeeCalculator>();
         services.AddScoped<IFeeCalculator>(sp => sp.GetRequiredService<FeeCalculator>());
+
+        services.AddHostedService<FeeRuleSeeder>();
 
         return services;
     }
