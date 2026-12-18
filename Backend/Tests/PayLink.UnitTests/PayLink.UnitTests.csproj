@@ -10,6 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.12" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.1" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="Moq" Version="4.21.0" />
@@ -32,6 +33,10 @@
     <ProjectReference Include="..\..\PayLink.Shared\PayLink.Shared.csproj" />
     <ProjectReference Include="..\..\PayLink.Contracts\PayLink.Contracts.csproj" />
     <ProjectReference Include="..\..\Modules\PayLink.BillerIntegration\PayLink.BillerIntegration.csproj" />
+    <ProjectReference Include="..\..\Modules\PayLink.Audit\PayLink.Audit.csproj" />
+    <ProjectReference Include="..\..\Modules\PayLink.BillerCatalog\PayLink.BillerCatalog.csproj" />
+    <ProjectReference Include="..\..\Modules\PayLink.Notifications\PayLink.Notifications.csproj" />
+    <ProjectReference Include="..\..\Modules\PayLink.Reconciliation\PayLink.Reconciliation.csproj" />
   </ItemGroup>
 
 </Project>

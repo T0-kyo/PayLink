@@ -27,6 +27,10 @@
     <ProjectReference Include="..\PayLink.Shared\PayLink.Shared.csproj" />
     <ProjectReference Include="..\PayLink.Contracts\PayLink.Contracts.csproj" />
     <ProjectReference Include="..\Modules\PayLink.BillerIntegration\PayLink.BillerIntegration.csproj" />
+    <ProjectReference Include="..\Modules\PayLink.Audit\PayLink.Audit.csproj" />
+    <ProjectReference Include="..\Modules\PayLink.BillerCatalog\PayLink.BillerCatalog.csproj" />
+    <ProjectReference Include="..\Modules\PayLink.Notifications\PayLink.Notifications.csproj" />
+    <ProjectReference Include="..\Modules\PayLink.Reconciliation\PayLink.Reconciliation.csproj" />
   </ItemGroup>
 
 </Project>

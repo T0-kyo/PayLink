@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using PayLink.Contracts.Billers;
 using PayLink.Contracts.Fees;
 using PayLink.Contracts.Payments;
+using PayLink.Contracts.Reconciliation;
 using PayLink.Contracts.Wallet;
 using PayLink.PaymentProcessing.Application;
 using PayLink.PaymentProcessing.Configurations;
@@ -18,10 +19,6 @@ public static class PaymentProcessingModule
 {
     public static IServiceCollection AddPaymentProcessing(this IServiceCollection services)
     {
-        // 1. Register MediatR Handlers in this assembly
-        services.AddMediatR(cfg =>
-            cfg.RegisterServicesFromAssembly(typeof(PaymentProcessingModule).Assembly));
-
         // 2. Bind FraudSettings from appsettings.json ("FraudSettings" section)
         services.AddOptions<FraudSettings>()
             .BindConfiguration(FraudSettings.SectionName);
@@ -49,6 +46,7 @@ public static class PaymentProcessingModule
 
         // 5. Persistence & Stubs
         services.AddScoped<IPaymentRepository, EfPaymentRepository>();
+        services.AddScoped<IPaymentReconciliationReader, EfPaymentReconciliationReader>();
         services.AddScoped<IWalletService, StubWallet>();
         services.AddScoped<IFeeCalculator, StubFeeCalculator>();
 
