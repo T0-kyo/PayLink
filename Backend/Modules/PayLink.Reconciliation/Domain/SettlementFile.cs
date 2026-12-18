@@ -31,8 +31,20 @@ public class SettlementFile : BaseEntity
         new(billerCode, businessDate, 0, receivedAtUtc)
         {
             Status = SettlementFileStatus.Failed,
-            ErrorMessage = error.Length <= 2000 ? error : error[..2000]
+            ErrorMessage = Trim(error)
         };
+
+    /// <summary>Records another failed attempt on the row that already exists for this biller and day.</summary>
+    public void MarkFailed(string error, DateTime receivedAtUtc)
+    {
+        Status = SettlementFileStatus.Failed;
+        ErrorMessage = Trim(error);
+        LineCount = 0;
+        ReceivedAt = receivedAtUtc;
+        MarkAsUpdated();
+    }
+
+    private static string Trim(string error) => error.Length <= 2000 ? error : error[..2000];
 
     public void SetLineCount(int lineCount)
     {

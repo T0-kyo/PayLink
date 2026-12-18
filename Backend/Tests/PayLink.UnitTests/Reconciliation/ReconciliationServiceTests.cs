@@ -69,7 +69,9 @@ public class ReconciliationServiceTests
     public async Task UnknownPaymentMissingFromFile_IsFailedAndRefunded()
     {
         var payment = NewPayment(500m, PaymentRecordStatus.Unknown);
-        var harness = NewHarness(payment, ElectroCoFile());
+
+        // The file has a data row, but not this payment (an empty file is refused outright).
+        var harness = NewHarness(payment, ElectroCoFile(Line(Guid.NewGuid(), 100m, "Paid")));
 
         var result = await harness.Service.RunAsync("ELECTRO", BusinessDate);
 
@@ -104,13 +106,18 @@ public class ReconciliationServiceTests
     public async Task CompletedPaymentMissingFromFile_IsFlagged()
     {
         var payment = NewPayment(350m, PaymentRecordStatus.Completed);
-        var harness = NewHarness(payment, ElectroCoFile());
+
+        // The file has a data row, but not this payment (an empty file is refused outright).
+        var harness = NewHarness(payment, ElectroCoFile(Line(Guid.NewGuid(), 100m, "Paid")));
 
         var result = await harness.Service.RunAsync("ELECTRO", BusinessDate);
 
-        Assert.Equal(1, result.DiscrepancyCount);
-        var item = await harness.Db.Set<ReconciliationItem>().SingleAsync();
-        Assert.Equal(ReconciliationItemKind.CompletedNotInSettlement, item.Kind);
+        // Two discrepancies: the completed payment is missing, and the file lists a reference
+        // PayLink does not know.
+        Assert.Equal(2, result.DiscrepancyCount);
+        var item = await harness.Db.Set<ReconciliationItem>()
+            .SingleAsync(i => i.Kind == ReconciliationItemKind.CompletedNotInSettlement);
+        Assert.True(item.IsDiscrepancy);
     }
 
     [Fact]
@@ -170,6 +177,53 @@ public class ReconciliationServiceTests
         var file = await harness.Db.Set<SettlementFile>().SingleAsync();
         Assert.Equal(SettlementFileStatus.Failed, file.Status);
         Assert.Empty(harness.Callbacks.Calls);
+    }
+
+    [Fact]
+    public async Task EmptySettlementFile_IsRefusedAndFlagged()
+    {
+        var payment = NewPayment(500m, PaymentRecordStatus.Unknown);
+        var harness = NewHarness(payment, ElectroCoFile());
+
+        var result = await harness.Service.RunAsync("ELECTRO", BusinessDate);
+
+        Assert.Equal(SettlementFileStatus.Failed, result.Status);
+        Assert.Contains("no data rows", result.Error);
+
+        // Nothing was finalized: an empty file must never fail and refund an Unknown payment.
+        Assert.Empty(harness.Callbacks.Calls);
+        Assert.Equal(PaymentRecordStatus.Unknown, harness.Reader.Get(payment.PaymentId)!.Status);
+        Assert.Empty(await harness.Db.Set<ReconciliationItem>().ToListAsync());
+
+        var file = await harness.Db.Set<SettlementFile>().SingleAsync();
+        Assert.Equal(SettlementFileStatus.Failed, file.Status);
+        Assert.Contains("no data rows", file.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task RepeatedEmptySettlementFile_KeepsOneFailedRowForTheDay()
+    {
+        var harness = NewHarness(NewPayment(500m, PaymentRecordStatus.Unknown), ElectroCoFile());
+
+        await harness.Service.RunAsync("ELECTRO", BusinessDate);
+        var second = await harness.Service.RunAsync("ELECTRO", BusinessDate);
+
+        Assert.Equal(SettlementFileStatus.Failed, second.Status);
+        Assert.Single(await harness.Db.Set<SettlementFile>().ToListAsync());
+    }
+
+    [Fact]
+    public async Task MalformedSettlementFile_IsRefusedAndFlagged()
+    {
+        var payment = NewPayment(350m, PaymentRecordStatus.Unknown);
+        var harness = NewHarness(payment, ElectroCoFile("not-a-guid,only-two-columns"));
+
+        var result = await harness.Service.RunAsync("ELECTRO", BusinessDate);
+
+        Assert.Equal(SettlementFileStatus.Failed, result.Status);
+        Assert.Contains("malformed", result.Error);
+        Assert.Empty(harness.Callbacks.Calls);
+        Assert.Equal(PaymentRecordStatus.Unknown, harness.Reader.Get(payment.PaymentId)!.Status);
     }
 
     [Fact]

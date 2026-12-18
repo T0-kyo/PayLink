@@ -81,10 +81,21 @@ public class ElectroCoAdapter : IBillerAdapter, IInquiryAdapter, ISettlementAdap
             if (response.IsSuccessStatusCode)
             {
                 var json = await response.Content.ReadAsStringAsync(ct);
-                using var doc = JsonDocument.Parse(json);
 
-                var transactionId = doc.RootElement.GetProperty("transaction_id").GetString();
-                return new BillerPaymentResult(BillerPaymentOutcome.Completed, transactionId);
+                try
+                {
+                    using var doc = JsonDocument.Parse(json);
+                    var transactionId = doc.RootElement.GetProperty("transaction_id").GetString();
+                    return new BillerPaymentResult(BillerPaymentOutcome.Completed, transactionId);
+                }
+                catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
+                {
+                    // The biller accepted the payment but we cannot read its answer: the money may
+                    // already have moved, so this must never be finalized as Failed (which refunds).
+                    return new BillerPaymentResult(
+                        BillerPaymentOutcome.Unknown,
+                        FailureReason: $"Unreadable success response from ElectroCo: {ex.Message}");
+                }
             }
 
             return new BillerPaymentResult(BillerPaymentOutcome.Failed, FailureReason: $"HTTP {(int)response.StatusCode}");

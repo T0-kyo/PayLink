@@ -276,6 +276,25 @@ public class ElectroCoAdapterTests
         await Assert.ThrowsAsync<BillerServiceUnavailableException>(() => task);
     }
 
+    [Fact]
+    public async Task PayAsync_WhenSuccessBodyHasNoTransactionId_ReturnsUnknownResult()
+    {
+        // Arrange: the biller accepted the payment but the body is unreadable.
+        var mockHttp = new MockHttpMessageHandler();
+        mockHttp.When(HttpMethod.Post, "http://localhost:5001/api/pay")
+                .Respond("application/json", "{ \"status\": \"ok\" }");
+        var adapter = CreateAdapter(mockHttp);
+
+
+        // Act
+        var result = await adapter.PayAsync(Guid.NewGuid(), "METER-123", new Money(350.00m));
+
+
+        // Assert: never Failed - the money may already have moved.
+        Assert.Equal(BillerPaymentOutcome.Unknown, result.Outcome);
+        Assert.Contains("Unreadable success response", result.FailureReason);
+    }
+
     private static string ComputeSignature(string payload)
     {
         var key = Encoding.UTF8.GetBytes(TestSigningSecret);

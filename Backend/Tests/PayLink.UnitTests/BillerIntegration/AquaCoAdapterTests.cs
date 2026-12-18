@@ -201,6 +201,45 @@ public class AquaCoAdapterTests
         await Assert.ThrowsAsync<BillerValidationException>(() => task);
     }
 
+    [Fact]
+    public async Task PayAsync_WhenSuccessBodyIsNotValidXml_ReturnsUnknownResult()
+    {
+        // Arrange
+        var mockHttp = new MockHttpMessageHandler();
+        mockHttp.When(HttpMethod.Post, "http://localhost:5002/api/pay")
+                .Respond("text/xml", "<PaymentResponse><Status>Success");
+        var adapter = CreateAdapter(mockHttp);
+
+
+        // Act
+        var result = await adapter.PayAsync(Guid.NewGuid(), "METER-123", new Money(150.00m));
+
+
+        // Assert: an unreadable success must not be Failed (that refunds) and must not throw (that
+        // leaves the hold with no payment row to reconcile).
+        Assert.Equal(BillerPaymentOutcome.Unknown, result.Outcome);
+        Assert.Contains("Unreadable success response", result.FailureReason);
+    }
+
+    [Fact]
+    public async Task PayAsync_WhenSuccessBodyHasNoStatus_ReturnsUnknownResult()
+    {
+        // Arrange
+        var mockHttp = new MockHttpMessageHandler();
+        mockHttp.When(HttpMethod.Post, "http://localhost:5002/api/pay")
+                .Respond("text/xml", "<PaymentResponse><SomethingElse>1</SomethingElse></PaymentResponse>");
+        var adapter = CreateAdapter(mockHttp);
+
+
+        // Act
+        var result = await adapter.PayAsync(Guid.NewGuid(), "METER-123", new Money(150.00m));
+
+
+        // Assert
+        Assert.Equal(BillerPaymentOutcome.Unknown, result.Outcome);
+        Assert.Contains("Unreadable success response", result.FailureReason);
+    }
+
     private AquaCoAdapter CreateAdapter(MockHttpMessageHandler mockHttp)
     {
         var client = mockHttp.ToHttpClient();

@@ -1,8 +1,10 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using PayLink.Contracts.Accounts;
 using PayLink.Contracts.Billers;
 using PayLink.Contracts.Data;
+using PayLink.PaymentProcessing.Configurations;
 using PayLink.PaymentProcessing.Domain;
 using PayLink.PaymentProcessing.Domain.Fraud;
 using PayLink.Shared.Exceptions;
@@ -13,7 +15,9 @@ public class ProcessPaymentHandler(
     PaymentOrchestrator orchestrator,
     IApplicationDbContext db,
     IAccountLookupService accountLookup,
-    IBillerCatalogService billerCatalog)
+    IBillerCatalogService billerCatalog,
+    IOptions<FraudSettings> fraudSettings,
+    TimeProvider clock)
     : IRequestHandler<ProcessPaymentCommand, ProcessPaymentResult>
 {
     public async Task<ProcessPaymentResult> Handle(ProcessPaymentCommand request, CancellationToken ct)
@@ -27,9 +31,10 @@ public class ProcessPaymentHandler(
             request.CustomerReference,
             ct);
 
-        var now = DateTime.UtcNow;
+        var now = clock.GetUtcNow().UtcDateTime;
         var oneMinuteAgo = now.AddMinutes(-1);
-        var startOfToday = now.Date;
+        // Decision #1: the daily limit window is the Cairo business day, not the UTC day.
+        var startOfToday = BusinessDay.StartOfDayUtc(now, fraudSettings.Value.TimeZoneId);
 
         var paymentsInLastMinute = await db.Set<Payment>()
             .CountAsync(p => p.AccountId == request.AccountId && p.CreatedAt >= oneMinuteAgo, ct);
