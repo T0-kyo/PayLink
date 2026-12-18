@@ -80,6 +80,8 @@ public static class BillerCatalogEndpoints
 
         adminGroup.MapPost("/", async (
             [FromBody] CreateBillerRequest request,
+            [FromHeader(Name = "X-Actor-Account-Id")] Guid? actorAccountId,
+            [FromHeader(Name = "X-Actor-Reason")] string? actorReason,
             IMediator mediator,
             CancellationToken ct) =>
         {
@@ -91,7 +93,9 @@ public static class BillerCatalogEndpoints
                 SerializeFields(request.RequiredFields),
                 request.SupportsInquiry,
                 request.SupportsReconciliation,
-                request.ApiVersion ?? "v1");
+                request.ApiVersion ?? "v1",
+                ActorReason: actorReason,
+                ActorAccountId: actorAccountId);
 
             var created = await mediator.Send(command, ct);
 
@@ -102,6 +106,8 @@ public static class BillerCatalogEndpoints
         adminGroup.MapPut("/{id:guid}", async (
             Guid id,
             [FromBody] UpdateBillerRequest request,
+            [FromHeader(Name = "X-Actor-Account-Id")] Guid? actorAccountId,
+            [FromHeader(Name = "X-Actor-Reason")] string? actorReason,
             IMediator mediator,
             CancellationToken ct) =>
         {
@@ -113,7 +119,9 @@ public static class BillerCatalogEndpoints
                 SerializeFields(request.RequiredFields),
                 request.SupportsInquiry,
                 request.SupportsReconciliation,
-                request.ApiVersion ?? "v1");
+                request.ApiVersion ?? "v1",
+                ActorReason: actorReason,
+                ActorAccountId: actorAccountId);
 
             var updated = await mediator.Send(command, ct);
 
@@ -123,20 +131,24 @@ public static class BillerCatalogEndpoints
 
         adminGroup.MapPatch("/{id:guid}/activate", async (
             Guid id,
+            [FromHeader(Name = "X-Actor-Account-Id")] Guid? actorAccountId,
+            [FromHeader(Name = "X-Actor-Reason")] string? actorReason,
             IMediator mediator,
             CancellationToken ct) =>
         {
-            var activated = await mediator.Send(new ActivateBillerCommand(id), ct);
+            var activated = await mediator.Send(new ActivateBillerCommand(id, actorReason, actorAccountId), ct);
             return Results.Ok(BillerResponse.From(activated));
         })
         .WithName("ActivateBiller");
 
         adminGroup.MapPatch("/{id:guid}/deactivate", async (
             Guid id,
+            [FromHeader(Name = "X-Actor-Account-Id")] Guid? actorAccountId,
+            [FromHeader(Name = "X-Actor-Reason")] string? actorReason,
             IMediator mediator,
             CancellationToken ct) =>
         {
-            var deactivated = await mediator.Send(new DeactivateBillerCommand(id), ct);
+            var deactivated = await mediator.Send(new DeactivateBillerCommand(id, actorReason, actorAccountId), ct);
             return Results.Ok(BillerResponse.From(deactivated));
         })
         .WithName("DeactivateBiller");

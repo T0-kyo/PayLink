@@ -19,16 +19,16 @@ public record PaymentFailedEvent(
     string Reason,
     DateTimeOffset OccurredAt) : INotification;
 
-public record RefundApprovedEvent(
-    Guid RefundRequestId,
-    Guid PaymentId,
-    Guid AccountId,
-    decimal Amount,
-    DateTimeOffset OccurredAt) : INotification;
-
 public record PaymentUnknownEvent(
     Guid PaymentId,
     Guid AccountId,
     string BillerCode,
+    decimal Amount,
+    DateTimeOffset OccurredAt) : INotification;
+
+public record RefundApprovedEvent(
+    Guid RefundRequestId,
+    Guid PaymentId,
+    Guid AccountId,
     decimal Amount,
     DateTimeOffset OccurredAt) : INotification;

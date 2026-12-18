@@ -8,6 +8,8 @@ using PayLink.Notifications;
 using PayLink.Notifications.Domain;
 using PayLink.Reconciliation;
 using PayLink.Reconciliation.Domain;
+using PayLink.Audit;
+using PayLink.Audit.Domain;
 
 namespace PayLink.Host.Persistence;
 
@@ -28,6 +30,7 @@ public class PayLinkDbContext : DbContext, IApplicationDbContext
     public DbSet<SettlementFile> SettlementFiles { get; set; }
     public DbSet<SettlementLine> SettlementLines { get; set; }
     public DbSet<ReconciliationItem> ReconciliationItems { get; set; }
+    public DbSet<AuditEntry> AuditEntries { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -37,5 +40,6 @@ public class PayLinkDbContext : DbContext, IApplicationDbContext
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(BillerCatalogModule).Assembly);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(NotificationsModule).Assembly);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ReconciliationModule).Assembly);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AuditModule).Assembly);
     }
 }

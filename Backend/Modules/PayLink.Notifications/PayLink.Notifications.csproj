@@ -16,6 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="MailKit" Version="5.1.1" />
     <PackageReference Include="MediatR" Version="15.0.0" />
   </ItemGroup>
 
