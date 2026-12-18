@@ -43,7 +43,10 @@ public class ProcessPaymentHandlerTests
 
         var result = await handler.Handle(command, CancellationToken.None);
 
-        Assert.Equal(PaymentStatus.Completed, result.Status);
+        Assert.Equal(PaymentStatus.Completed.ToString(), result.Status);
+        Assert.Equal("ELECTRO", result.BillerCode);
+        Assert.Equal(350m, result.Amount);
+        Assert.Null(result.FailureReason);
         catalog.Verify(c => c.EnsurePaymentAllowedAsync(
             "ELECTRO",
             It.Is<Money>(m => m.Amount == 350m),

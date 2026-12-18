@@ -11,9 +11,9 @@ public class ProcessPaymentHandler(
     PaymentOrchestrator orchestrator,
     IApplicationDbContext db,
     IBillerCatalogService billerCatalog)
-    : IRequestHandler<ProcessPaymentCommand, Payment>
+    : IRequestHandler<ProcessPaymentCommand, ProcessPaymentResult>
 {
-    public async Task<Payment> Handle(ProcessPaymentCommand request, CancellationToken ct)
+    public async Task<ProcessPaymentResult> Handle(ProcessPaymentCommand request, CancellationToken ct)
     {
         await billerCatalog.EnsurePaymentAllowedAsync(
             request.BillerCode,
@@ -46,6 +46,7 @@ public class ProcessPaymentHandler(
              spentToday,
              request.Amount.Amount);
 
-        return await orchestrator.ProcessAsync(request, fraudContext, ct);
+        var payment = await orchestrator.ProcessAsync(request, fraudContext, ct);
+        return ProcessPaymentResult.FromPayment(payment);
     }
 }

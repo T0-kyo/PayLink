@@ -63,17 +63,9 @@ public static class PaymentEndpoints
                 IsAccountBlocked: request.IsAccountBlocked,
                 IsVerified: request.IsVerified);
 
-            var payment = await mediator.Send(command, ct);
+            var result = await mediator.Send(command, ct);
 
-            return Results.Ok(new
-            {
-                payment.Id,
-                payment.AccountId,
-                payment.BillerCode,
-                Amount = payment.Amount.Amount,
-                Status = payment.Status.ToString(),
-                payment.FailureReason
-            });
+            return Results.Ok(result);
         })
         .WithName("ProcessPayment");
 
