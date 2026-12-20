@@ -5,246 +5,270 @@ hide empty methods
 skinparam classAttributeIconSize 0
 skinparam linetype polyline
 
-title PayLink — Pure Domain Class Diagram (Problem Space)
+title PayLink — Domain Class Diagram (current model)
 
-' ============================================================
-' 1. Entities (Concepts with identity and lifecycle)
-' ============================================================
+legend
+Derived from current migrations and module definitions; migrations are source of truth for persisted columns.
+There is no BillerService entity; required fields are stored as JSON on Biller.
+The ledger entry is the money movement record; no separate bucket/system-account entities in the current schema.
+endlegend
 
 class Account <<Entity>> {
-  +id: AccountId
-  +role: AccountRole
+  +id: Guid
+  +phone: string
+  +name: string
+  +passwordHash: string
+  +type: AccountType
   +verificationLevel: VerificationLevel
-  +status: AccountStatus
+  +verifiedAt: DateTime?
+  +isBlocked: bool
+  +blockReason: string?
+  +blockedAt: DateTime?
+  +createdAt: DateTime
+  +updatedAt: DateTime?
   --
+  +verify()
   +block(reason)
   +unblock()
-  +isEligibleFor(amount): boolean
 }
 
 class Wallet <<Entity>> {
-  +id: WalletId
-  +status: WalletStatus
+  +id: Guid
+  +accountId: Guid
+  +currency: string
+  +version: long
+  +createdAt: DateTime
+  +updatedAt: DateTime?
   --
   +availableBalance(): Money
   +heldBalance(): Money
-  +reserveFunds(amount: Money)
-  +captureFunds(amount: Money)
-  +releaseFunds(amount: Money)
 }
 
 class LedgerEntry <<Entity>> {
-  +id: LedgerEntryId
+  +id: Guid
+  +walletId: Guid
+  +type: string
   +amount: Money
-  +bucket: LedgerBucket
-  +type: EntryType
-  +occurredAt: Instant
-}
-
-class Payment <<Entity>> {
-  +id: PaymentId
-  +reference: PaymentReference
-  +amount: Money
-  +fee: Money
-  +total: Money
-  +state: PaymentState
-  +retryCount: int
-  --
-  +transition(event: PaymentEvent)
-  +scheduleRetry()
+  +reference: string
+  +createdAt: DateTime
 }
 
 class TopUp <<Entity>> {
-  +id: TopUpId
+  +id: Guid
+  +walletId: Guid
   +amount: Money
-  +method: TopUpMethod
-  +status: TopUpStatus
-  --
-  +complete()
-  +fail(reason)
-}
-
-class RefundRequest <<Entity>> {
-  +id: RefundRequestId
-  +reason: String
-  +status: RefundStatus
-  --
-  +approve(by: Account)
-  +reject(reason)
+  +method: string
+  +status: string
+  +agentId: Guid?
+  +failureReason: string?
+  +completedAt: DateTime?
+  +createdAt: DateTime
 }
 
 class Biller <<Entity>> {
-  +id: BillerId
-  +name: String
-  +protocol: Protocol
-  +active: boolean
-}
-
-class BillerService <<Entity>> {
-  +id: BillerServiceId
+  +id: Guid
+  +code: string
+  +name: string
+  +apiVersion: string
   +minAmount: Money
   +maxAmount: Money
-  +active: boolean
+  +requiredFieldsJson: string
+  +supportsInquiry: bool
+  +supportsReconciliation: bool
+  +active: bool
+  +createdAt: DateTime
+}
+
+class Payment <<Entity>> {
+  +id: Guid
+  +accountId: Guid
+  +billerCode: string
+  +customerReference: string
+  +amount: Money
+  +fee: Money
+  +billerReference: string?
+  +status: PaymentStatus
+  +failureReason: string?
+  +retryCount: int
+  +nextRetryAt: DateTime?
+  +createdAt: DateTime
+  +updatedAt: DateTime?
+  --
+  +markFundsHeld()
+  +markSentToBiller()
+  +markCompleted()
+  +markFailed(reason)
+  +markUnknown()
+  +markRefunded()
+}
+
+class RefundRequest <<Entity>> {
+  +id: Guid
+  +paymentId: Guid
+  +accountId: Guid
+  +amount: Money
+  +reason: string
+  +status: RefundStatus
+  +reviewerNotes: string?
+  +reviewedAt: DateTime?
+  +createdAt: DateTime
 }
 
 class FeeRule <<Entity>> {
-  +id: FeeRuleId
-  +feeType: FeeType
-  +effectiveFrom: Date
-  +effectiveTo: Date
-  --
-  +isApplicable(payment: Payment): boolean
+  +id: Guid
+  +billerId: Guid
+  +billerCode: string?
+  +serviceId: Guid?
+  +feeType: string
+  +baseFeeType: string?
+  +fixedAmount: Money?
+  +percentage: decimal?
+  +minimumFee: Money?
+  +tierThreshold: Money?
+  +tierBelowFee: Money?
+  +tierAboveFee: Money?
+  +promotionStart: DateTime?
+  +promotionEnd: DateTime?
+  +isActive: bool
+}
+
+class Commission <<Entity>> {
+  +id: Guid
+  +agentId: Guid
+  +paymentId: Guid
+  +serviceFee: Money
+  +commissionAmount: Money
+  +createdAt: DateTime
 }
 
 class Notification <<Entity>> {
-  +id: NotificationId
-  +channel: NotificationChannel
-  +status: NotificationStatus
+  +id: Guid
+  +accountId: Guid
+  +paymentId: Guid?
+  +channel: string
+  +trigger: string
+  +templateCode: string
+  +payload: string
+  +status: string
   +retryCount: int
-  --
-  +markDelivered()
-  +markUndelivered()
+  +lastError: string?
+  +nextAttemptAt: DateTime?
+  +sentAt: DateTime?
+  +createdAt: DateTime
+}
+
+class SettlementFile <<Entity>> {
+  +id: Guid
+  +billerCode: string
+  +businessDate: DateOnly
+  +status: string
+  +lineCount: int
+  +errorMessage: string?
+  +receivedAt: DateTime
+  +createdAt: DateTime
 }
 
 class SettlementLine <<Entity>> {
-  +id: SettlementLineId
-  +claimedAmount: Money
-  +claimedStatus: String
+  +id: Guid
+  +settlementFileId: Guid
+  +reference: string
+  +amount: Money?
+  +isPaid: bool
+  +matchedPaymentId: Guid?
+  +createdAt: DateTime
 }
 
-' ============================================================
-' 2. Value Objects (Concepts with no identity)
-' ============================================================
+class ReconciliationItem <<Entity>> {
+  +id: Guid
+  +settlementFileId: Guid
+  +paymentId: Guid?
+  +reference: string
+  +kind: string
+  +isDiscrepancy: bool
+  +detail: string
+  +amount: Money?
+  +createdAt: DateTime
+}
+
+class AuditEntry <<Entity>> {
+  +id: Guid
+  +action: string
+  +entityType: string
+  +entityId: Guid?
+  +actorAccountId: Guid?
+  +actorKind: string
+  +reason: string?
+  +details: string?
+  +occurredAt: DateTime
+  +createdAt: DateTime
+}
 
 class Money <<Value Object>> {
-  +amount: Decimal
+  +amount: decimal
   --
   +add(other: Money): Money
   +subtract(other: Money): Money
-  +isNegative(): boolean
 }
 
-class BillerInput <<Value Object>> {
-  +fields: Map<String, String>
+enum AccountType {
+  CUSTOMER
+  AGENT
+  SUPPORT
+  ADMIN
 }
 
-class FraudDecision <<Value Object>> {
-  +allowed: boolean
-  +reason: String
+enum VerificationLevel {
+  BASIC
+  VERIFIED
 }
 
-class AgentProfile <<Value Object>> {
-  +agentCode: String
-  +commissionRate: Decimal
-}
-
-' ============================================================
-' 3. Domain Services (Business logic spanning multiple entities)
-' ============================================================
-
-class FeeCalculator <<Domain Service>> {
-  +calculateFee(payment: Payment, applicableRules: FeeRule[]): Money
-}
-
-class FraudPolicy <<Domain Service>> {
-  +evaluate(account: Account, payment: Payment): FraudDecision
-}
-
-class ReconciliationEngine <<Domain Service>> {
-  +compare(ourPayment: Payment, theirLine: SettlementLine): Discrepancy
-}
-
-' ============================================================
-' 4. Enumerations (Business Vocabularies)
-' ============================================================
-
-enum PaymentState {
+enum PaymentStatus {
   INITIATED
   FUNDS_HELD
+  REJECTED
   SENT_TO_BILLER
   COMPLETED
   FAILED
   UNKNOWN
-  REJECTED
   REFUNDED
 }
 
-enum AccountRole {
-  CUSTOMER
-  AGENT
-  ADMIN
-  SUPPORT
+enum RefundStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
-enum LedgerBucket {
-  AVAILABLE
-  HELD
-}
+' Relationships
+Account "1" --> "1" Wallet : owns
+Wallet "1" --> "*" LedgerEntry : records
+Wallet "1" --> "*" TopUp : funds
+Account "1" --> "*" Payment : initiates
+Payment "1" --> "1" Biller : targets
+Payment "1" --> "*" RefundRequest : may trigger
+Payment "1" --> "*" Commission : generates
+Payment "1" --> "*" Notification : notifies
+Account "1" --> "*" Commission : earns as agent
+Account "1" --> "*" Notification : receives
+Biller "1" --> "*" FeeRule : configures
+Biller "1" --> "*" SettlementFile : provides
+SettlementFile "1" --> "*" SettlementLine : contains
+SettlementFile "1" --> "*" ReconciliationItem : flags
+SettlementLine "0..1" --> "0..1" Payment : matchedPaymentId
+Payment "0..1" --> "*" ReconciliationItem : references
+Account "0..1" --> "*" AuditEntry : actor
+Payment --> PaymentStatus : current state
+Payment --> Money : amount and fee
+LedgerEntry --> Money : amount
 
-enum SystemAccount {
-  BILLER_PAYABLE
-  FEE_INCOME
-  CARD_IN
-  CASH_IN
-  AGENT_PAYABLE
-  REFUND_EXPENSE
-}
-
-' ============================================================
-' 5. Relationships (Business Rules & Associations)
-' ============================================================
-
-' Identity & Money
-Account "1" --> "1" Wallet : owns >
-Account "1" *-- "1" AgentProfile : has (if agent)
-Account "1" --> "*" TopUp : initiates >
-
-' Ledger Double-Entry Accounting
-Wallet "1" --> "*" LedgerEntry : records movement >
-SystemAccount "1" --> "*" LedgerEntry : records movement >
-
-' Payments Flow
-Account "1" --> "*" Payment : initiates >
-Wallet "1" --> "*" Payment : funds >
-Payment "1" *-- "1" BillerInput : requires >
-Payment "1" --> "1" BillerService : targets >
-Payment --> PaymentState : current state
-
-' Fees & Logic
-Payment --> FeeCalculator : uses
-FeeCalculator ..> FeeRule : applies >
-FraudPolicy ..> FraudDecision : produces >
-
-' Failures & Refunds
-Payment "0..1" --> "*" RefundRequest : may trigger >
-RefundRequest "1" --> "1" Wallet : refunds to >
-
-' Notifications
-Payment "1" --> "*" Notification : notifies >
-Account "1" --> "*" Notification : receives >
-
-' Reconciliation
-Biller "1" --> "*" BillerService : offers >
-Biller "1" --> "*" SettlementLine : provides >
-ReconciliationEngine ..> SettlementLine : compares >
-ReconciliationEngine ..> Payment : compares >
-
-' ============================================================
-' Notes
-' ============================================================
-note right of LedgerEntry
-  Single Source of Truth for money.
-  A Wallet's balance is calculated 
-  by summing its LedgerEntries.
-  "Holds" are just entries moving 
-  value from AVAILABLE to HELD.
+note bottom of LedgerEntry
+  No bucket/system_account columns in current schema.
+  Balance is computed from ledger entries by type/reference.
 end note
 
-note bottom of FeeCalculator
-  A Domain Service. It does not belong to 
-  a single entity because calculating a fee 
-  requires looking at the Biller, the Payment, 
-  and the active FeeRules.
+note bottom of Biller
+  No BillerService entity; required fields are JSON on Biller.
+  ApiVersion is metadata/config; current seed has ELECTRO=v2, others=v1.
 end note
 
 @enduml

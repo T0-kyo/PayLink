@@ -17,21 +17,25 @@
 
 ### 4. Database & Transactions (Unit of Work)
 *   **Inject `IApplicationDbContext`:** Do not create your own `DbContext`. Inject the `IApplicationDbContext` interface from `PayLink.Contracts`.
-*   **No Premature Saves:** Only the top-level Handler (Orchestrator) should call `SaveChangesAsync()`. Sub-services or domain entities should just modify the context.
+*   **No Premature Saves:** Only the top-level Handler/Command owner (e.g., `PaymentOrchestrator`, `RequestRefundHandler`, `ReviewRefundHandler`, catalog commands) should call `SaveChangesAsync()`. Sub-services or domain entities should just modify the context. `IdempotencyBehavior` may save its own `IdempotencyRecords` records by design.
 *   **Throw Exceptions to Rollback:** If a business rule fails midway, throw a `BaseException` (e.g., `DomainException`). Because `SaveChangesAsync()` won't be reached, the in-memory changes are automatically discarded (atomic rollback).
 
 ### 5. CQRS & MediatR
-*   **Thin Controllers:** Controllers must only map HTTP requests to `IRequest` objects and call `_mediator.Send()`.
-*   **No Direct Service Calls:** Do not inject application services directly into controllers. Use MediatR.
+*   **Thin Controllers/Endpoints:** Endpoints must only map HTTP requests to `IRequest` objects and call `_mediator.Send()`.
+*   **No Direct Service Calls:** Do not inject application services directly into endpoints. Use MediatR.
 *   **Reads Bypass Domain:** Query handlers must use `.AsNoTracking()` and project directly into DTOs. Do not load Domain entities just to display them.
+*   **Single MediatR scan per assembly:** Module projects must NOT call `AddMediatR` themselves. `Program.cs` registers each module assembly once. Duplicate assembly scans would register `INotificationHandler`s twice and make outbox events execute twice.
 
 ### 6. Events & Outbox
-*   **No Custom Event Publishers:** Use MediatR's `IPublisher` (`_mediator.Publish()`).
-*   **Outbox is Mandatory:** When publishing an event, you must save an `OutboxMessage` to the database in the same transaction. The Host handles the actual delivery.
+*   **Never publish cross-module events directly from modules:** Do not call `_mediator.Publish(...)` from handlers/domain code for cross-module side effects. Create an `INotification` event in `PayLink.Contracts` and enqueue it through `IOutboxWriter.Enqueue(evt)`.
+*   **Outbox is Mandatory:** The outbox row must be added to the same scoped `IApplicationDbContext` before the top-level `SaveChangesAsync`, so the business data and the event commit in one transaction.
+*   **Delivery:** Only `PayLink.Host`'s `OutboxBackgroundService` reads unprocessed `OutboxMessages`, resolves `Type` (assembly-qualified name), deserializes `Content`, and calls MediatR `IPublisher.Publish`. Failed messages retry up to the configured limit and are moved to dead-letter status at `RetryCount >= 3`.
+*   **Subscriber idempotency:** Outbox delivery is at-least-once. Every `INotificationHandler` must be idempotent or guarded by a unique constraint (e.g., `Notifications` unique `(PaymentId, Trigger, Channel)`).
+*   **Stable event type names:** Do not rename or move event classes after outbox rows may exist; `Type.GetType(message.Type)` resolves the stored assembly-qualified name.
 
 ### 7. Error Handling
-*   **Throw Base Exceptions:** For expected business errors, use the existing exceptions from `PayLink.Shared.Exceptions` (like `DomainException` or `ConflictException` ). You are also encouraged to create your own custom exceptions by inheriting from `BaseException` to define specific HTTP status codes.
-*   **Global Handling:** Do not write `try-catch` blocks in your Controllers to handle business errors. Let the `GlobalExceptionHandler` format the HTTP response.
+*   **Throw Base Exceptions:** For expected business errors, use the existing exceptions from `PayLink.Shared.Exceptions` (like `DomainException` or `ConflictException`). You are also encouraged to create your own custom exceptions by inheriting from `BaseException` to define specific HTTP status codes.
+*   **Global Handling:** Do not write `try-catch` blocks in your Controllers/Endpoints to handle business errors. Let the `GlobalExceptionHandler` format the HTTP response.
 *   **Background Services:** Every `BackgroundService` must have a top-level `try-catch` inside its `while` loop to prevent the entire app from crashing if the database goes offline.
 
 ### 8. Testing & CI

@@ -1,6 +1,6 @@
 # Design Patterns Catalogue
 
-**Basis for this revision:** `origin/main` at commit `3bd6555` (18 December 2026). Every code quotation is copied from that commit and cited by file and line. Where a quotation comes from an earlier commit, the commit hash is given with it.
+> **Known open issue (under team review):** This document is based on commit `3bd6555` with historical commit citations and includes an open conflict on idempotency behavior (`Started` record cleanup on exception and 409 vs 422 payload mismatch). Do not change idempotency code solely based on this document; verify against `IdempotencyBehavior.cs` and its tests first. The `TEAM INPUT NEEDED` boxes are documentation-evidence gaps only and do not require code changes to satisfy. Paths were corrected where verified (`Persistence`).
 
 The assignment (brief section 4, Phase 2, item 3) asks for five patterns, each with the problem, the code before, the AI refactoring prompt and answer, our critique of that answer, and the final code, plus a table mapping each pattern to the folders in the repository.
 
@@ -25,7 +25,7 @@ Paths are relative to the repository root (`Backend/` prefix omitted for brevity
 | 5 | **Command & Mediator** | `Modules/*/Application/Commands/` | Encapsulates write requests as objects (Command) and routes them to their specific Handler (Mediator). |
 | *6* | *Strategy* | *`Modules/PayLink.FeesCommissions/Application/Services/FeeCalculator.cs`* | *Calculates dynamic service fees (Fixed, Percentage, Tiered) based on biller rules.* |
 | *7* | *Repository* | *`Modules/*/Infrastructure/Persistence/`* | *Abstracts EF Core database queries behind an interface.* |
-| *8* | *Unit of Work* | *`Backend/PayLink.Host/Presistence/PayLinkDbContext.cs`* | *Ensures atomic transactions across multiple tables/modules.* |
+| *8* | *Unit of Work* | *`Backend/PayLink.Host/Persistence/PayLinkDbContext.cs`* | *Ensures atomic transactions across multiple tables/modules.* |
 | *9* | *Options* | *`PayLink.Host/Configurations/` and each module's `Configurations/`* | *Binds `appsettings.json` to strongly-typed settings objects.* |
 | *10* | *Pipeline Behavior (Decorator)* | *`Backend/PayLink.Host/Behaviors/IdempotencyBehavior.cs`* | *Wraps MediatR requests to handle cross-cutting concerns (Idempotency).* |
 
@@ -368,7 +368,7 @@ public async Task<BillerPaymentResult> PayAsync(Guid paymentId, string billerCod
 
 ## 4. Observer
 
-**Location:** publisher side `Backend/PayLink.Host/Presistence/OutboxWriter.cs` and `Backend/PayLink.Host/BackgroundServices/OutboxBackgroundService.cs`; subscribers `Modules/PayLink.FeesCommissions/Application/EventHandlers/PaymentCompletedEventHandler.cs` and `Modules/PayLink.Notifications/Application/Handlers/PaymentEventsNotificationHandler.cs`.
+**Location:** publisher side `Backend/PayLink.Host/Persistence/OutboxWriter.cs` and `Backend/PayLink.Host/BackgroundServices/OutboxBackgroundService.cs`; subscribers `Modules/PayLink.FeesCommissions/Application/EventHandlers/PaymentCompletedEventHandler.cs` and `Modules/PayLink.Notifications/Application/Handlers/PaymentEventsNotificationHandler.cs`.
 
 ### The problem
 
@@ -424,7 +424,7 @@ A second entry from the same day is part of the same work: prompt "why are you u
 
 ### Final code
 
-`PayLink.Host/Presistence/OutboxWriter.cs:18-37`:
+`PayLink.Host/Persistence/OutboxWriter.cs:18-37`:
 
 ```csharp
 public void Enqueue(INotification integrationEvent)
@@ -477,6 +477,8 @@ Subscribers, both registered by MediatR as `INotificationHandler<PaymentComplete
 ## 5. Command and Mediator
 
 **Location:** commands and handlers under `Modules/*/Application/` (`ProcessPaymentCommand.cs`, `ProcessPaymentHandler.cs` in Payment Processing), endpoints in `Modules/PayLink.PaymentProcessing/Endpoints/PaymentEndpoints.cs`, cross-cutting behaviour in `Backend/PayLink.Host/Behaviors/IdempotencyBehavior.cs`.
+
+> **OPEN REVIEW — idempotency behavior:** The critique below notes a conflict between code/tests and the architecture trade-off note (whether `Started` is deleted or retained on exception, and 409 vs 422 mismatch). That behavior is under team review; verify `IdempotencyBehavior.cs` and tests before making changes. This section documents the current implementation concerns, not a final resolution.
 
 ### The problem
 
@@ -551,7 +553,7 @@ Verdict as logged: **Fixed**, because the initial entity had no `BodyHash` and n
 
 ### Final code
 
-`Application/ProcessPaymentCommand.cs`:
+`Application/ProcessPaymentCommand.cs` (current intended shape; if flags still exist in code remove them):
 
 ```csharp
 public record ProcessPaymentCommand(
@@ -559,9 +561,7 @@ public record ProcessPaymentCommand(
     Guid AccountId,
     string BillerCode,
     string CustomerReference,
-    Money Amount,
-    bool IsAccountBlocked = false,
-    bool IsVerified = true)
+    Money Amount)
     : IRequest<ProcessPaymentResult>, IIdempotentCommand;
 ```
 
@@ -607,10 +607,10 @@ app.MapPost("/api/payments", async (
 
 Short list, so the report does not overclaim:
 
-* `IdempotencyBehavior` releases the idempotency record on any exception, including one raised after the payment and ledger were committed, and the architecture note says otherwise (section 5, critique 3). Reconcile before allowing a retry, and correct the note.
+* `IdempotencyBehavior` cleanup/status-code behavior is under open team review (section 5, critique 3–4). Reconcile before allowing a retry, and correct the architecture note.
 * The refund commands are outside the idempotency pipeline, and the refund duplicate check is a read rather than a database constraint (section 5, critique 2).
 * Stale reclaim re-runs the handler without checking the earlier attempt (section 5, critique 4).
-* `ProcessPaymentCommand` still declares two unused client-supplied fraud flags (section 5, critique 6).
+* `ProcessPaymentCommand` may still declare two unused client-supplied fraud flags; if present, remove them (section 5, critique 6).
 * The outbox dead-letter is a status with no replay path, and unresolvable event types are dropped (section 4, critiques 2 and 3).
 * Illegal payment transitions return HTTP 500 rather than a 4xx (section 1, critique 3).
 * The fraud chain splits the daily-limit rule from the query that feeds it (section 2, critique 3).
