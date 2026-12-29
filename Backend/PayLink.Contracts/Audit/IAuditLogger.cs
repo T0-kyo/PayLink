@@ -33,6 +33,7 @@ public static class AuditActions
     public const string BillerUpdated = "BillerUpdated";
     public const string BillerActivated = "BillerActivated";
     public const string BillerDeactivated = "BillerDeactivated";
+    public const string FraudLimitsUpdated = "FraudLimitsUpdated";
 }
 
 public static class AuditEntityTypes
@@ -44,6 +45,7 @@ public static class AuditEntityTypes
     public const string TopUp = "TopUp";
     public const string Commission = "Commission";
     public const string FeeRule = "FeeRule";
+    public const string FraudSettings = "FraudSettings";
 }
 
 /// <summary>
