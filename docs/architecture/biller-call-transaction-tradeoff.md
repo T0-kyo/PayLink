@@ -24,7 +24,7 @@ In `PaymentOrchestrator.ProcessAsync`, the payment flow executes inside a single
 ## Mitigation Already in Place
 
 - Every live biller adapter (`ElectroCoAdapter`, `AquaCoAdapter`, `TopUpNetAdapter`, `NetCoAdapter`) maps timeouts within the 10-second window to `BillerPaymentOutcome.Unknown` and retains the wallet hold until resolved by callback, retry, or reconciliation.
-- **OPEN REVIEW (idempotency):** `IdempotencyBehavior` cleanup on exception is under team review. Documents disagree on whether a `Started` record is kept or deleted on unexpected failures, and on whether payload mismatch returns 409 or 422. Verify `IdempotencyBehavior.cs` and tests before relying on retry safety here.
+- **Idempotency safety:** `IdempotencyBehavior` deletes the request-owned `Started` record only on `BaseException` (business/domain failures before commit). Unexpected exceptions (timeouts, cancellations, crashes) keep the `Started` record so blind retries receive `409 Conflict` instead of risking a double charge, and abandoned records expire via `DatabaseCleanupService`'s retention TTL. Reusing a key with a modified payload returns `409 Conflict` (`PayloadMismatchException`).
 - Nightly reconciliation compares biller settlement files against `IPaymentReconciliationReader` and flags discrepancies.
 
 ## Future Improvement (Out of Scope for Current Submission)

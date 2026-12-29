@@ -42,6 +42,5 @@ The version switch lives entirely at the integration boundary, which is the prop
 
 ## Follow-ups
 
-* `ElectroCoSigningSecret` currently has a development value in `appsettings.json` and a `[Required]` attribute that never fires because the property has a default. In a real deployment it must come from the environment and the app should fail fast when it is missing.
-* The mock reads `ElectroCo:SigningSecret` while the API reads `Billers:ElectroCoSigningSecret`. They default to the same value today, so the demo works, but a deployment that sets only one of them will see every ElectroCo call rejected. Unify the config key (recommended: both read `Billers:ElectroCoSigningSecret`) before deployment.
+* Both the API and the mock now read `Billers:ElectroCoSigningSecret` (env var `Billers__ElectroCoSigningSecret`), with a development fallback (`electroco-v2-dev-secret`) so local Compose starts without extra setup. In production, override it with a strong secret from your secret store.
 * A v2 success body that cannot be read (no `transaction_id`, malformed JSON) is treated as `Unknown` rather than `Failed`, so the hold stays and reconciliation decides. That guard is in the adapter and covered by `ElectroCoAdapterTests`.

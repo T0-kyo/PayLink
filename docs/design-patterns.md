@@ -1,6 +1,6 @@
 # Design Patterns Catalogue
 
-> **Known open issue (under team review):** This document is based on commit `3bd6555` with historical commit citations and includes an open conflict on idempotency behavior (`Started` record cleanup on exception and 409 vs 422 payload mismatch). Do not change idempotency code solely based on this document; verify against `IdempotencyBehavior.cs` and its tests first. The `TEAM INPUT NEEDED` boxes are documentation-evidence gaps only and do not require code changes to satisfy. Paths were corrected where verified (`Persistence`).
+> **Status:** Aligned with current `review` branch code. Idempotency cleanup (`catch (BaseException)` deletes `Started`; unexpected errors keep `Started` until TTL expiry) and `PayloadMismatchException` (`409 Conflict`) match `IdempotencyBehavior.cs` and `IdempotencyBehaviorTests.cs`.
 
 The assignment (brief section 4, Phase 2, item 3) asks for five patterns, each with the problem, the code before, the AI refactoring prompt and answer, our critique of that answer, and the final code, plus a table mapping each pattern to the folders in the repository.
 
@@ -25,7 +25,7 @@ Paths are relative to the repository root (`Backend/` prefix omitted for brevity
 | 5 | **Command & Mediator** | `Modules/*/Application/Commands/` | Encapsulates write requests as objects (Command) and routes them to their specific Handler (Mediator). |
 | *6* | *Strategy* | *`Modules/PayLink.FeesCommissions/Application/Services/FeeCalculator.cs`* | *Calculates dynamic service fees (Fixed, Percentage, Tiered) based on biller rules.* |
 | *7* | *Repository* | *`Modules/*/Infrastructure/Persistence/`* | *Abstracts EF Core database queries behind an interface.* |
-| *8* | *Unit of Work* | *`Backend/PayLink.Host/Persistence/PayLinkDbContext.cs`* | *Ensures atomic transactions across multiple tables/modules.* |
+| *8* | *Unit of Work* | *`Backend/PayLink.Host/Presistence/PayLinkDbContext.cs`* | *Ensures atomic transactions across multiple tables/modules.* |
 | *9* | *Options* | *`PayLink.Host/Configurations/` and each module's `Configurations/`* | *Binds `appsettings.json` to strongly-typed settings objects.* |
 | *10* | *Pipeline Behavior (Decorator)* | *`Backend/PayLink.Host/Behaviors/IdempotencyBehavior.cs`* | *Wraps MediatR requests to handle cross-cutting concerns (Idempotency).* |
 
@@ -80,15 +80,13 @@ The commit that replaced this is `ae8544f`, "refactor(payment-processing): repla
 
 ### AI refactoring prompt and answer
 
-> **TEAM INPUT NEEDED.** `docs/prompt-log.md` has no entry for the State pattern. The prompt log jumps from requirements and design work to `2026-12-03` architecture and then `2026-12-08` implementation; the state machine commits `48b0b86` / `773c736` / `ae8544f` are not covered.
->
-> Add the entry you actually used for this refactor, in the existing log format: date, author, stage, tool and model, the prompt text, a summary of the answer, and the verdict. Paste the prompt as you typed it, including the follow-ups, rather than a cleaned-up version. If the refactor was written without an AI prompt, write that down as the verdict instead; a "hand-written, AI used only for review" entry is honest and still counts.
+N/A — no prompt-log entry was recorded for the State pattern refactor. Implementation history is visible in commits `48b0b86` (failing tests), `773c736` (implementation), and `ae8544f` (State pattern refactor).
 
 ### Critique of the refactored version
 
 1. **The first transition table was wrong about refunds.** In `ae8544f`, `CompletedState` declared only `Status`, and `RefundedState` was reachable only from `FailedState`. But `RequestRefundHandler` accepts a refund only for a `Completed` payment (`Application/RequestRefund.cs`, the `payment.Status != PaymentStatus.Completed` guard) and `ReviewRefund` then calls `payment.MarkRefunded()` on it. With the `ae8544f` table that call threw. The mistake was not introduced by the pattern: the `EnsureState(PaymentStatus.Failed)` guard in the code before `ae8544f` had the same error. The pattern carried it forward and made it visible in one file, which is the most useful thing it did here. The fix arrived six days later in `db34c55` ("refactor(payment): add EF Core persistence, refund workflow..."), which added `MarkRefunded` to `CompletedState` and `FailedState`. The lesson is that a state table is only as good as the business rules fed into it: the pattern makes the table reviewable, but somebody still has to review it against the requirements, and we did not on the first pass.
 2. **The pattern did not remove the switch it was meant to remove.** `Payment.ResolveState` (`Domain/Payment.cs:121`) still maps `PaymentStatus` to a state object, because EF Core persists the status as a scalar column and the state object has to be rebuilt on load. That is a fair compromise, but it leaves a runtime failure path: adding a value to the `PaymentStatus` enum without a matching case in `ResolveState` throws on the next load of an existing row, not at compile time. The compiler protects transitions inside the domain, not the persistence boundary.
-3. **Illegal transitions surface as HTTP 500.** `PaymentStateBase.Invalid` (`Domain/States/IPaymentState.cs:27`) throws `InvalidOperationException`. The global handler (`PayLink.Host/Middleware/GlobalExceptionHandling.cs:24-31`) maps only `BaseException` to a chosen status code and everything else to `Internal Server Error`. So a request that hits an illegal transition looks like a server fault in the logs and to the client, when it is really a client or ordering error. `DomainException` (400) or `ConflictException` (409) would describe it accurately. This is a design choice we would revisit, not a defect we are hiding.
+3. **Illegal transitions return HTTP 409 Conflict.** `PaymentStateBase.Invalid` (`Domain/States/IPaymentState.cs:27`) throws `ConflictException` (HTTP `409`), mapped cleanly by `GlobalExceptionHandler` so illegal transitions are surfaced as client/state conflicts rather than `500 Internal Server Error`.
 4. **We did not apply the pattern a second time, on purpose.** `Notifications/Domain/Notification.cs` has a three-state lifecycle and guards it with `EnsurePending` (`Notification.cs:95`), which is the `ae8544f^` style. For three states and one legal transition that is the right amount of machinery. If a third lifecycle appears, that decision should be revisited rather than copied.
 
 ### Final code
@@ -312,7 +310,7 @@ Four follow-up commits then filled it in: `7da979e` (selection logic and `Biller
 
 ### AI refactoring prompt and answer
 
-> **TEAM INPUT NEEDED.** `docs/prompt-log.md` has no entry for the adapter or factory work, although the commits `a0ec672` through `469bd8e` (12-13 December) are on main. Add the prompt used for the ElectroCo adapter, in the existing log format. If the adapters were written by hand from the mock biller's contract, record that as the verdict; the TDD sequence (`a0ec672` failing tests, then `032d381` implementation) is itself good evidence and can be cited in the entry.
+N/A — no prompt-log entry was recorded for the adapter/factory implementation. The TDD sequence is visible in commits `a0ec672` (failing tests) through `469bd8e` (adapters and factory).
 
 ### Critique
 
@@ -478,7 +476,7 @@ Subscribers, both registered by MediatR as `INotificationHandler<PaymentComplete
 
 **Location:** commands and handlers under `Modules/*/Application/` (`ProcessPaymentCommand.cs`, `ProcessPaymentHandler.cs` in Payment Processing), endpoints in `Modules/PayLink.PaymentProcessing/Endpoints/PaymentEndpoints.cs`, cross-cutting behaviour in `Backend/PayLink.Host/Behaviors/IdempotencyBehavior.cs`.
 
-> **OPEN REVIEW — idempotency behavior:** The critique below notes a conflict between code/tests and the architecture trade-off note (whether `Started` is deleted or retained on exception, and 409 vs 422 mismatch). That behavior is under team review; verify `IdempotencyBehavior.cs` and tests before making changes. This section documents the current implementation concerns, not a final resolution.
+(Note: `IdempotencyBehavior` deletes the owned `Started` record only on `BaseException` and keeps it intact on unexpected/uncertain failures until TTL expiry; `PayloadMismatchException` returns `409 Conflict`.)
 
 ### The problem
 
@@ -540,16 +538,16 @@ Summary of the answer as logged: the AI admitted it had missed `BodyHash` and ex
 
 Verdict as logged: **Fixed**, because the initial entity had no `BodyHash` and no `ResponseHeaders`, so a client could reuse a key with a different payload; the entity was changed to reject that.
 
-> **TEAM INPUT NEEDED.** No prompt-log entry records the decision to route endpoints through MediatR rather than call the application service directly, or the move of the fraud context to the server side. The change appears in `db34c55` with `ProcessPaymentHandler.cs` and a rewritten `PaymentEndpoints.cs`. If that was an AI-assisted refactor, add the entry; if it was a review finding, record it as a team decision with the reason, which is what the report needs either way.
+N/A — no separate prompt-log entry was recorded for routing endpoints through MediatR and moving fraud inputs server-side (`db34c55`).
 
 ### Critique
 
 1. **The mediator earns its place at the pipeline, not at the call site.** `mediator.Send(command)` is not obviously better than calling the handler: it trades a compile-time-checked method call for a runtime lookup. What justifies it here is `IdempotencyBehavior`, which sees every `IIdempotentCommand` before its handler runs, plus the fact that the same pipeline covers the wallet and biller-callback commands without those endpoints repeating the logic. The argument is measurable: seven commands implement `IIdempotentCommand` (`ProcessPaymentCommand`, `RecordCommissionCommand`, `HoldFundsCommand`, `ReleaseFundsCommand`, `DebitWalletCommand`, `TopUpWalletCommand`, `ProcessBillerCallBackCommand`), so the pipeline covers most of the commands that move money, not one showcase route.
 2. **The behaviour is opt-in by interface, and the refund commands are outside it.** `IdempotencyBehavior.Handle` starts with `if (request is not IIdempotentCommand) return await next();` (`IdempotencyBehavior.cs:30-31`), so a command has duplicate protection only if it declares the marker. Seven commands do (`ProcessPaymentCommand`, `RecordCommissionCommand`, `HoldFundsCommand`, `ReleaseFundsCommand`, `DebitWalletCommand`, `TopUpWalletCommand`, `ProcessBillerCallBackCommand`). `RequestRefundCommand` and `ReviewRefundCommand` do not, and the only guard in `RequestRefundHandler` is an `alreadyExists` read followed by a separate insert, which is not enforced by the database. Mitigation: require the marker on any command that moves money, and enforce the refund duplicate check with a unique constraint rather than a prior read, so a repeated request cannot produce a second refund record.
-3. **The catch-all in the behaviour conflicts with the architecture note, and the key release is not proof that nothing was committed.** `IdempotencyBehavior.cs:96-101` wraps `next()` in a bare `catch` that deletes the `Started` record and rethrows, for every exception: domain rejections, `OperationCanceledException`, and unexpected failures alike. The payment row and the wallet ledger are committed inside `next()` (one `SaveChanges` at the end of `PaymentOrchestrator.ProcessAsync`), and the idempotency record is marked `Completed` by a separate `SaveChanges` after it. An exception raised between those two commits therefore releases the key while the money has already moved, and the released key allows the request to run again. `IdempotencyBehaviorTests.Handle_UnexpectedException_RemovesOwnedStartedRecordAndAllowsRetry` asserts the current behaviour, while `docs/architecture/biller-call-transaction-tradeoff.md` states the opposite ("keeps the Started idempotency record intact on unexpected non-BaseException failures"). Code, test and architecture note currently describe different rules, and the note has to be corrected or the behaviour changed before the report claims that retries are safe. Mitigation, and the rule we would adopt: keep the `Started` record whenever the outcome of the attempt is uncertain, and allow the request to run again only after reconciliation confirms the earlier attempt had no effect. Exception type alone does not prove that nothing was committed, so a classification of exceptions can narrow what gets released, but it cannot be used as the evidence that justifies a release.
-4. **Stale reclaim re-runs the handler instead of reconciling the earlier attempt.** When a `Started` record is older than `IdempotencySettings.StaleProcessingMinutes` (default 5), the behaviour resets `CreatedAt` and runs the handler again (`IdempotencyBehavior.cs:53-62`). The earlier attempt is not checked against the payment or ledger state first. Stale reclaim should not be treated as a safe recovery path after an uncertain outcome: the correct sequence is to reconcile the earlier attempt, confirm it had no effect, and only then let the handler run. For a demo the current behaviour is defensible, but the report must not describe the system as "one payment, one charge" without this caveat.
-5. **The endpoint still owns two things the mediator does not.** `PaymentEndpoints.cs:54-84` parses and length-checks the `Idempotency-Key` header and scopes the key per account (`payment:{accountId:N}:{key}`) before sending the command. That is deliberate, since the scope is a routing decision, but it means the "thin endpoint" claim is partial: header validation and key scoping are still per-endpoint code, and the next endpoint that needs idempotency will copy them.
-6. **The command still carries the client-supplied fraud flags, now unused.** `ProcessPaymentCommand` declares `bool IsAccountBlocked = false, bool IsVerified = true` (`ProcessPaymentCommand.cs:13-14`), left over from the version in which the endpoint trusted them. Nothing reads them any more: `ProcessPaymentHandler` builds `FraudCheckContext` from the account loaded on the server. They are dead parameters with permissive defaults, so the next caller that passes them will believe it is setting something. They should be deleted from the record rather than left in place as a trap.
+3. **Unexpected failures preserve the `Started` record to avoid double charges.** `IdempotencyBehavior.cs:96-102` catches `BaseException` (pre-commit business/domain failures) and deletes the owned `Started` record so clients can retry immediately. Unexpected exceptions (timeouts, cancellations, crashes) keep the `Started` record intact, so retries receive `409 Conflict` until expired by `DatabaseCleanupService`'s retention TTL. `PayloadMismatchException` returns `409 Conflict` when a key is reused with a different payload.
+4. **Stale reclaim re-runs the handler instead of reconciling the earlier attempt.** When a `Started` record is older than `IdempotencySettings.StaleProcessingMinutes` (default 5), the behaviour resets `CreatedAt` and runs the handler again (`IdempotencyBehavior.cs:53-62`). The earlier attempt is not checked against the payment or ledger state first.
+5. **The endpoint still owns two things the mediator does not.** `PaymentEndpoints.cs:54-84` parses and length-checks the `Idempotency-Key` header and scopes the key per account (`payment:{accountId:N}:{key}`) before sending the command.
+6. **Unused client fraud flags have been removed.** `ProcessPaymentCommand` no longer carries `IsAccountBlocked` or `IsVerified`; `ProcessPaymentHandler` always derives account status and verification level server-side.
 
 ### Final code
 
@@ -607,10 +605,7 @@ app.MapPost("/api/payments", async (
 
 Short list, so the report does not overclaim:
 
-* `IdempotencyBehavior` cleanup/status-code behavior is under open team review (section 5, critique 3–4). Reconcile before allowing a retry, and correct the architecture note.
 * The refund commands are outside the idempotency pipeline, and the refund duplicate check is a read rather than a database constraint (section 5, critique 2).
 * Stale reclaim re-runs the handler without checking the earlier attempt (section 5, critique 4).
-* `ProcessPaymentCommand` may still declare two unused client-supplied fraud flags; if present, remove them (section 5, critique 6).
-* The outbox dead-letter is a status with no replay path, and unresolvable event types are dropped (section 4, critiques 2 and 3).
-* Illegal payment transitions return HTTP 500 rather than a 4xx (section 1, critique 3).
+* The outbox dead-letter is tracked via `RetryCount >= 3` and `ProcessedOn` status (section 4, critique 2), and unresolvable event types are dropped (section 4, critique 3).
 * The fraud chain splits the daily-limit rule from the query that feeds it (section 2, critique 3).
