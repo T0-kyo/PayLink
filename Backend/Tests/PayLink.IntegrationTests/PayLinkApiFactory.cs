@@ -7,7 +7,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using PayLink.Contracts.Billers;
-using PayLink.Host.BackgroundServices;
 using PayLink.Host.Persistence;
 using PayLink.Shared.ValueObjects;
 
@@ -16,14 +15,21 @@ namespace PayLink.IntegrationTests;
 /// <summary>
 /// Boots the real Host through its own Program.cs, so these tests exercise routing, authentication,
 /// the MediatR pipeline (including IdempotencyBehavior), the payment handler, the wallet and the
-/// database together. Only two things are swapped: the database (in-memory, see the note on the tests)
-/// and the biller gateway (there is no mock biller running in CI).
+/// database together. Only external boundaries are swapped: the database (EF Core in-memory) and the
+/// biller/settlement gateways (no mock billers running in CI).
 /// </summary>
-public sealed class PayLinkApiFactory : WebApplicationFactory<PayLink.Host.Persistence.PayLinkDbContext>
+public sealed class PayLinkApiFactory : WebApplicationFactory<PayLinkDbContext>
 {
-    public FakeBillerGateway Biller { get; } = new();
+    private readonly IDictionary<string, string?> _overrides;
 
-    public PayLinkApiFactory() => _ = Server; // start the host once, so every test sees the same store
+    public FakeBillerGateway Biller { get; } = new();
+    public FakeSettlementGateway Settlement { get; } = new();
+
+    public PayLinkApiFactory(IDictionary<string, string?>? configOverrides = null)
+    {
+        _overrides = configOverrides ?? new Dictionary<string, string?>();
+        _ = Server; // start the host once, so every test sees the same store
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -31,7 +37,7 @@ public sealed class PayLinkApiFactory : WebApplicationFactory<PayLink.Host.Persi
 
         builder.ConfigureAppConfiguration((_, config) =>
         {
-            config.AddInMemoryCollection(new Dictionary<string, string?>
+            var settings = new Dictionary<string, string?>
             {
                 ["Jwt:SigningKey"] = "integration-test-signing-key-0123456789",
                 ["ConnectionStrings:DefaultConnection"] = "Host=localhost;Database=paylink_integration_tests;Username=test;Password=test",
@@ -46,7 +52,12 @@ public sealed class PayLinkApiFactory : WebApplicationFactory<PayLink.Host.Persi
                 ["Outbox:PollingIntervalSeconds"] = "1",
                 ["Notifications:PollingIntervalSeconds"] = "1",
                 ["DemoSeed:Enabled"] = "false"
-            });
+            };
+
+            foreach (var kv in _overrides)
+                settings[kv.Key] = kv.Value;
+
+            config.AddInMemoryCollection(settings);
         });
 
         builder.ConfigureTestServices(services =>
@@ -54,8 +65,6 @@ public sealed class PayLinkApiFactory : WebApplicationFactory<PayLink.Host.Persi
             // Postgres -> in-memory. The Npgsql provider's own services have to go too, otherwise EF
             // sees two providers registered. The schema is created by DatabaseInitializer below,
             // before the seeders and workers start, so HasData (the biller catalog) is present.
-            // Drop every EF Core service descriptor (including the Npgsql provider's and the
-            // IDbContextOptionsConfiguration that holds UseNpgsql), then register the in-memory one.
             var toRemove = services
                 .Where(d => d.ServiceType == typeof(PayLinkDbContext)
                          || d.ServiceType.Namespace?.StartsWith("Microsoft.EntityFrameworkCore") == true)
@@ -75,6 +84,9 @@ public sealed class PayLinkApiFactory : WebApplicationFactory<PayLink.Host.Persi
 
             services.RemoveAll<IBillerGateway>();
             services.AddSingleton<IBillerGateway>(Biller);
+
+            services.RemoveAll<ISettlementGateway>();
+            services.AddSingleton<ISettlementGateway>(Settlement);
         });
     }
 
@@ -115,6 +127,7 @@ public sealed class FakeBillerGateway : IBillerGateway
 {
     public BillerPaymentOutcome Outcome { get; set; } = BillerPaymentOutcome.Completed;
     public string ExternalReference { get; set; } = "BILLER-REF-1";
+    public string? FailureReason { get; set; }
     public int PayCalls { get; private set; }
 
     public Task<Money> InquireAsync(string billerCode, string customerReference, CancellationToken ct = default) =>
@@ -133,7 +146,16 @@ public sealed class FakeBillerGateway : IBillerGateway
         {
             BillerPaymentOutcome.Completed => new BillerPaymentResult(BillerPaymentOutcome.Completed, ExternalReference),
             BillerPaymentOutcome.Unknown => new BillerPaymentResult(BillerPaymentOutcome.Unknown, FailureReason: "Request timed out."),
-            _ => new BillerPaymentResult(BillerPaymentOutcome.Failed, FailureReason: "Biller declined.")
+            _ => new BillerPaymentResult(BillerPaymentOutcome.Failed, FailureReason: FailureReason ?? "Biller declined.")
         });
     }
+}
+
+/// <summary>Stands in for biller settlement file downloads during reconciliation integration tests.</summary>
+public sealed class FakeSettlementGateway : ISettlementGateway
+{
+    public string CsvContent { get; set; } = "Reference,MeterNumber,Amount,Status\n";
+
+    public Task<string> FetchSettlementFileAsync(string billerCode, DateTime date, CancellationToken ct = default) =>
+        Task.FromResult(CsvContent);
 }
