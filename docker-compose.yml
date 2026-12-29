@@ -45,6 +45,7 @@ services:
       Billers__NetCoBaseUrl: "http://mock-netco:8080"
       Billers__TimeoutSeconds: "10"
       Billers__CallbackUrl: "http://paylink-core:8080/api/billers/callback"
+      Billers__ElectroCoSigningSecret: "${Billers__ElectroCoSigningSecret:-electroco-v2-dev-secret}"
     networks:
       - paylink-net
     depends_on:
@@ -62,6 +63,8 @@ services:
     build:
       context: ./Mocks
       dockerfile: ElectroCo/Dockerfile
+    environment:
+      Billers__ElectroCoSigningSecret: "${Billers__ElectroCoSigningSecret:-electroco-v2-dev-secret}"
     ports:
       - "5001:8080"
     networks:

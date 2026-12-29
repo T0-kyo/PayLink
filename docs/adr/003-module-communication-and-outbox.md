@@ -46,4 +46,4 @@ It perfectly balances the need for immediate financial consistency with the need
 ## Consequences
 *   **Positive:** The system will never lose an event. A biller timeout or an SMS failure will never block or crash the payment flow.
 *   **Negative:** Events are processed with a slight delay (dependent on the Outbox polling interval). Requires maintaining a Background Worker and monitoring the Dead Letter Queue (DLQ) for failed events.
-*   **Phase 2 Note:** As required by the brief, we will evolve the Outbox Background Worker in Phase 2 to publish messages to a **RabbitMQ** container. This will allow us to physically extract the `Notifications` and `Reconciliation` modules into separate services without changing the core Payment or Wallet logic.
+*   **Phase 2 Note:** Notifications and Reconciliation are decoupled behind the transactional outbox and MediatR handlers in-process (see ADR-004). Swapping the outbox transport to RabbitMQ to extract those modules into standalone services remains a future evolution option.

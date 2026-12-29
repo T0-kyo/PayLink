@@ -27,10 +27,11 @@ public static class PaymentProcessingModule
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        // 3. Fraud Chain of Responsibility using IOptions<FraudSettings>
+        // 3. Runtime fraud-limits store (FR-24) & Fraud Chain of Responsibility
+        services.AddSingleton<FraudSettingsStore>();
         services.AddScoped<IFraudCheckHandler>(sp =>
         {
-            var settings = sp.GetRequiredService<IOptions<FraudSettings>>().Value;
+            var settings = sp.GetRequiredService<FraudSettingsStore>().Current;
 
             var blocked = new AccountBlockedHandler();
             var velocity = new VelocityHandler(maxPaymentsPerMinute: settings.MaxPaymentsPerMinute);

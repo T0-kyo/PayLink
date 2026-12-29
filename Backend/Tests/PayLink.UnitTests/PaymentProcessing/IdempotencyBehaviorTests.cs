@@ -183,7 +183,7 @@ public class IdempotencyBehaviorTests
     }
 
     [Fact]
-    public async Task Handle_UnexpectedException_RemovesOwnedStartedRecordAndAllowsRetry()
+    public async Task Handle_UnexpectedException_KeepsStartedRecordToPreventDoubleCharge()
     {
         await using var db = CreateDbContext();
         var behavior = CreateBehavior(db);
@@ -195,21 +195,14 @@ public class IdempotencyBehaviorTests
                 _ => throw new TimeoutException("Network dropped after biller call."),
                 CancellationToken.None));
 
-        // A transient failure must not lock the key out for StaleProcessingMinutes (5) of 409s.
-        Assert.Empty(await db.IdempotencyRecords.ToListAsync());
-
-        var expected = new ProcessPaymentResult(
-            Guid.NewGuid(),
-            command.AccountId,
-            command.BillerCode,
-            command.Amount.Amount,
-            "Completed",
-            null);
-
-        var retryResult = await behavior.Handle(command, _ => Task.FromResult(expected), CancellationToken.None);
-
-        Assert.Equal(expected, retryResult);
+        // Uncertain outcomes keep the Started record until resolved/expired by retention TTL.
         var stored = await db.IdempotencyRecords.SingleAsync(x => x.Key == command.IdempotencyKey);
-        Assert.Equal(IdempotencyStatus.Completed, stored.Status);
+        Assert.Equal(IdempotencyStatus.Started, stored.Status);
+
+        await Assert.ThrowsAsync<ConflictException>(() =>
+            behavior.Handle(
+                command,
+                _ => throw new InvalidOperationException("Must not re-run while outcome is uncertain."),
+                CancellationToken.None));
     }
 }

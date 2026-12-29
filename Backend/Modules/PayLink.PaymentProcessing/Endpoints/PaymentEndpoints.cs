@@ -1,10 +1,14 @@
+using System.Text.Json;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
+using PayLink.Contracts.Audit;
+using PayLink.Contracts.Data;
 using PayLink.Contracts.Security;
 using PayLink.PaymentProcessing.Application;
+using PayLink.PaymentProcessing.Configurations;
 using PayLink.Shared.Exceptions;
 
 namespace PayLink.PaymentProcessing.Endpoints;
@@ -21,6 +25,11 @@ public record InquireBillRequest(
     string CustomerReference);
 
 public record ReviewRefundRequest(bool Approved, string? Notes);
+
+public record UpdateFraudLimitsRequest(
+    int MaxPaymentsPerMinute,
+    decimal BasicDailyLimit,
+    decimal VerifiedDailyLimit);
 
 public static class PaymentEndpoints
 {
@@ -135,6 +144,55 @@ public static class PaymentEndpoints
         .RequireAuthorization(PayLinkPolicies.Staff)
         .WithName("ReviewRefund")
         .WithSummary("FR-27: Support/Admin approves or rejects a refund request.");
+
+        app.MapGet("/api/payments/{reference}", async (
+            string reference,
+            IMediator mediator,
+            CancellationToken ct) =>
+        {
+            var result = await mediator.Send(new GetPaymentByReferenceQuery(reference), ct);
+            return Results.Ok(result);
+        })
+        .RequireAuthorization(PayLinkPolicies.Staff)
+        .WithName("GetPaymentByReference")
+        .WithSummary("FR-20: Support/Admin lookup of a payment by payment ID or biller reference, with refund history and audit link.");
+
+        app.MapGet("/api/admin/limits", (FraudSettingsStore store) => Results.Ok(store.Current))
+            .RequireAuthorization(PayLinkPolicies.AdminOnly)
+            .WithName("GetFraudLimits")
+            .WithSummary("FR-24: read current runtime fraud and daily payment limits.");
+
+        app.MapPut("/api/admin/limits", async (
+            [FromBody] UpdateFraudLimitsRequest request,
+            FraudSettingsStore store,
+            ICurrentUser currentUser,
+            IAuditLogger audit,
+            IApplicationDbContext db,
+            CancellationToken ct) =>
+        {
+            var actorAccountId = RequireAccountId(currentUser);
+            var previous = store.Current;
+            var updated = store.Update(
+                request.MaxPaymentsPerMinute,
+                request.BasicDailyLimit,
+                request.VerifiedDailyLimit);
+
+            audit.Record(new AuditRecord(
+                AuditActions.FraudLimitsUpdated,
+                AuditEntityTypes.FraudSettings,
+                null,
+                "Fraud and daily limits updated at runtime.",
+                actorAccountId,
+                currentUser.Role ?? AuditActorKinds.Admin,
+                JsonSerializer.Serialize(new { previous, updated })));
+
+            await db.SaveChangesAsync(ct);
+
+            return Results.Ok(updated);
+        })
+        .RequireAuthorization(PayLinkPolicies.AdminOnly)
+        .WithName("UpdateFraudLimits")
+        .WithSummary("FR-24: Admin updates velocity and daily payment limits at runtime without redeploying.");
 
         return app;
     }

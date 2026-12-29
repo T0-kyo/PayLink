@@ -93,10 +93,12 @@ public class IdempotencyBehavior<TRequest, TResponse> : IPipelineBehavior<TReque
         {
             response = await next();
         }
-        catch
+        catch (BaseException)
         {
-            // Any failure - business, conflict or unexpected - must release the key so the client can
-            // retry immediately instead of waiting out StaleProcessingMinutes on a 409.
+            // Business/domain failures happen before money is committed, so release the owned Started
+            // record and let the client retry immediately. Unexpected failures (timeouts, crashes,
+            // cancellations) keep the Started record so a blind retry gets 409 instead of risking a
+            // double charge; DatabaseCleanupService expires abandoned rows after the retention TTL.
             await RemoveOwnedStartedRecordAsync(ownedRecord.Id, idempotentCommand.IdempotencyKey, bodyHash, ownedCreatedAt);
             throw;
         }

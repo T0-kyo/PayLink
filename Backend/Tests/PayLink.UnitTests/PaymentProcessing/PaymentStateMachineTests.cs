@@ -57,7 +57,7 @@ public class PaymentStateMachinetests
         payment.MarkSentToBiller();
         payment.MarkUnknown();
 
-        Assert.Throws<InvalidOperationException>(() => payment.MarkRefunded());
+        Assert.Throws<ConflictException>(() => payment.MarkRefunded());
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public class PaymentStateMachinetests
         payment.MarkSentToBiller();
         payment.MarkCompleted();
 
-        Assert.Throws<InvalidOperationException>(() => payment.MarkFailed("Late error"));
+        Assert.Throws<ConflictException>(() => payment.MarkFailed("Late error"));
     }
 
     [Theory]

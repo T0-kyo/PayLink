@@ -18,5 +18,3 @@ Basis: `docker-compose.yml` on `main` at commit `3bd6555`. Prices are provider l
 **What hardening means before any host is public.** Postgres (5433 in `.env.example`) and each mock (5001-5004) are published to the host, which on a public VM means the internet: bind them to `127.0.0.1` or drop those `ports:` entries. `ASPNETCORE_ENVIRONMENT` is `Development`, exposing Swagger and developer error pages. TLS must terminate in front (Caddy, or platform ingress), the JWT key moves out of `.env` into the host's secret store, and `postgres_data` is a volume, not a backup: schedule a `pg_dump` off the machine.
 
 **Recommendation.** Submit on local Compose. The brief asks for local deployment, the compose file is the artifact being graded, and it costs nothing. Add the VM only if a remote demo is wanted, and then only after the hardening above; the VM is about a third of the managed price. Move to managed containers when a second core replica or a managed database is genuinely needed, and fix the outbox claim and the startup migration first.
-
-**Placeholder.** If the VM is used, record the measured time from `docker compose up` to a healthy `/health` on that host.

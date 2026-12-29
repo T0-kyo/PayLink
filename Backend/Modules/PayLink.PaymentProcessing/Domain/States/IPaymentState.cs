@@ -1,3 +1,5 @@
+using PayLink.Shared.Exceptions;
+
 namespace PayLink.PaymentProcessing.Domain.States;
 
 public interface IPaymentState
@@ -25,5 +27,5 @@ public abstract class PaymentStateBase : IPaymentState
     public virtual IPaymentState MarkRefunded() => Invalid(nameof(MarkRefunded));
 
     private IPaymentState Invalid(string action) =>
-        throw new InvalidOperationException($"Cannot execute '{action}' while payment is in '{Status}' state.");
+        throw new ConflictException($"Cannot execute '{action}' while payment is in '{Status}' state.");
 }

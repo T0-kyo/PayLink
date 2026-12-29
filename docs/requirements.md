@@ -1,8 +1,11 @@
-# PayLink — Requirements Specification (Phase 1)
+# PayLink — Requirements Specification
 
 **Repository Path:** `/docs/requirements.md`  
-**Authors:** Youssef Hassib & Ali Saied & AlHussein Haytham & Ahmed Youssef
-**Declared Technology Stack:** [e.g.,.NET] 
+**Authors:** Youssef Hassib & Ali Saied & AlHussain Haitham & Ahmed Youssef  
+**Declared Technology Stack:** .NET 10 (ASP.NET Core Minimal APIs), PostgreSQL 16, EF Core, MediatR, Docker Compose, GitHub Actions
+
+> **Implementation status note (current repo):** The Biller Catalog uses a single `billers` table (required input fields are stored as JSON on the biller; there is no `biller_services` table). All four billers are implemented, including the optional NetCo CSV batch adapter and mock.  
+> **Open review resolved:** Idempotency behavior is aligned across code, tests, and docs: `PayloadMismatchException` returns `409 Conflict`, business failures (`BaseException`) release the owned `Started` record, and unexpected/uncertain failures keep `Started` until expired by `DatabaseCleanupService`.
 
 ---
 
@@ -151,7 +154,7 @@ It is vital that all amounts are correctly accounted for, so all wallet and othe
 - **Priority:** Must
 - **User Story:** As a system architect, I want PayLink to integrate with at least three billers using distinct protocols (ElectroCo via REST JSON, AquaCo via SOAP XML, TopUpNet via asynchronous REST callbacks, and optional NetCo via batch CSV) through isolated adapters so that adding or updating a biller never changes core payment logic.
 - **Acceptance Criteria:**
-  - **Given** active biller configurations for ElectroCo, AquaCo, and TopUpNet,
+  - **Given** active biller configurations for ElectroCo, AquaCo, TopUpNet and NetCo,
   - **When** payments or inquiries are routed to each biller,
   - **Then** the corresponding adapter translates the request/response format, enforces AquaCo's rule rejecting payments above the billed amount, and isolates protocol-specific changes (such as ElectroCo v2) from all other modules.
 
@@ -265,9 +268,9 @@ It is vital that all amounts are correctly accounted for, so all wallet and othe
 
 | ID | Quality Attribute | Requirement Description | Measurable Target & Verification Method |
 | :--- | :--- | :--- | :--- |
-| **NFR-1** | **Correctness & Concurrency** | Concurrent payment requests from the same wallet and duplicate idempotency requests must never overdraw funds or double-charge. | **0 double charges** and **0 negative balances** across automated concurrency and idempotency integration tests (Hard Cases #1 & #2). |
+| **NFR-1** | **Correctness & Concurrency** | Concurrent payment requests from the same wallet and duplicate idempotency requests must never overdraw funds or double-charge. | **0 double charges** and **0 negative balances** across automated concurrency and idempotency tests (Hard Cases **#1 & #4**). |
 | **NFR-2** | **Performance (Throughput)** | The payment processing pipeline must sustain high transaction volume during peak billing days. | **>= 100 payments/second** sustained for **1 minute** against mock billers without errors or timeouts. |
-| **NFR-3** | **Resilience & Fault Isolation** | Latency, timeouts, or outages from one biller (or the SMS provider) must not block payments to other billers or fail completed transactions. | **100% availability** for healthy billers when one mock biller is down/slow, and **0 failed payments** when the SMS mock fails (Hard Cases #3, #4, #5). |
+| **NFR-3** | **Resilience & Fault Isolation** | Latency, timeouts, or outages from one biller (or the SMS provider) must not block payments to other billers or fail completed transactions. | **100% availability** for healthy billers when one mock biller is down/slow, and **0 failed payments** when the SMS mock fails (Hard Cases **#2, #3, #5**). |
 | **NFR-4** | **Modifiability** | Onboarding a new biller or absorbing a biller API version change must be isolated to the integration layer and configuration. | **0 files modified** in core domain modules (`Accounts`, `Payment Processing`, `Fees`, `Notifications`) when adding a new biller or applying ElectroCo v2. |
 | **NFR-5** | **Auditability & Precision** | All financial calculations must use exact decimal arithmetic, and every balance change or admin action must be logged. | **100% of money movements** have a corresponding ledger + audit record (`who`, `when`, `why`), and **0 floating-point types** used for currency. |
 | **NFR-6** | **Testability** | Core business rules, state transitions, and fee/fraud logic must be thoroughly covered by automated tests in CI. | **>= 70% line coverage** on domain logic reported automatically in GitHub Actions on every push. |
@@ -283,35 +286,32 @@ It is vital that all amounts are correctly accounted for, so all wallet and othe
 | **3** | **Agent Wallet & Commission Mechanics (`FR-17`):** Which wallet is debited when an agent pays for a customer, and what is the commission during a 0-EGP promotion? | (A) Agent's own pre-funded wallet is debited (cash collected at shop)<br>(B) Customer's wallet is debited | **Option A:** Agent's pre-funded wallet is held and debited for `amount + fee`, and credited `40%` of the fee upon `Completed`. During a 0-EGP promotion, commission is `0.00 EGP` (no commission ledger entry created). | Accounts & Wallet, Fees & Commissions, ER & Sequence Diagrams |
 | **4** | **Fee Refund Policy (`FR-27` vs. Failed Payments):** When a `Completed` payment is refunded after support approval, is the service fee refunded too? | (A) Refund bill amount + fee (claw back agent commission)<br>(B) Refund bill amount only (fee non-refundable once service delivered) | **Option B:** For post-completion support-approved refunds (`FR-27`), only the principal bill amount is refunded; the service fee is non-refundable once the biller confirmed delivery. (For pre-completion failures `Failed -> Refunded`, the entire held `amount + fee` is released.) | Accounts & Wallet, Payment Processing, Refund Sequence Diagram |
 | **5** | **Partial vs. Exact Bill Payments:** Can customers pay less than the inquired bill amount for ElectroCo/AquaCo? | (A) Exact inquired amount required for utility bills; custom amount allowed for TopUpNet<br>(B) Partial payments allowed | **Option A:** Utility bills (ElectroCo, AquaCo) require paying the exact inquired bill amount; mobile top-ups (TopUpNet) allow custom amounts within `[5.00, 10,000.00] EGP`. | Biller Integration, Payment Processing |
-| **6** | **TopUpNet Timeout vs. Async Callback:** Does the 10-second timeout apply only to TopUpNet's initial `"accepted"` response, or does the payment enter `Unknown` until the callback arrives? | (A) 10s timeout applies to initial HTTP `"accepted"` ACK; payment stays `SentToBiller` awaiting callback<br>(B) Transitions to `Unknown` if callback takes >10s | **Option A:** The 10-second HTTP timeout applies to TopUpNet's initial synchronous `"accepted"` response. Once `"accepted"` is received, the payment remains in `SentToBiller` awaiting the async callback (and falls back to scheduled status re-queries if no callback arrives within 1 minute). | Payment Processing, Biller Integration, State Diagram |
+| **6** | **TopUpNet Timeout vs. Async Callback:** Does the 10-second timeout apply only to TopUpNet's initial `"accepted"` response, or does the payment enter `Unknown` until the callback arrives? | (A) 10s timeout applies to initial HTTP response; a `202 Accepted` maps to `Unknown` with hold retained until callback/retry/reconciliation<br>(B) Payment stays `SentToBiller` until callback | **Option A (implemented):** The 10-second timeout applies to TopUpNet's initial synchronous response. A `202 Accepted` is mapped by `TopUpNetAdapter` to `BillerPaymentOutcome.Unknown`; the payment remains `Unknown` with funds held awaiting the async callback (or scheduled retry/reconciliation fallback). | Payment Processing, Biller Integration, State Diagram |
 | **7** | **Velocity Rule (`>5 payments in 60s`) Edge Cases:** Do `Rejected` attempts count toward the 5-payment threshold, and does the 10-minute block auto-expire? | (A) Count all initiated attempts; auto-expire block after 10 minutes<br>(B) Count only non-rejected attempts | **Option A:** All payment initiation attempts within a rolling 60-second window count toward the 5-payment threshold; the 6th attempt triggers an automatic 10-minute block that expires automatically after 10 minutes. | Fraud Checks, Accounts & Wallet |
 | **8** | **Overlapping Promotions (`FR-24`):** How does the system guarantee only *one* biller has a 0-EGP fee during a promotion period? | (A) Reject admin creation/update if date ranges overlap an active promotion<br>(B) Latest promotion overrides | **Option A:** The admin configuration endpoint validates promotion date intervals and rejects any new or updated promotion whose `[start_date, end_date]` overlaps an existing promotion. | Fees & Commissions, Admin API |
-| **9** | **Idempotency Key Scope & Payload Mismatch (`FR-10`):** Is the key scoped per customer, and what happens if the same key is sent with a different amount/meter? | (A) Scoped per account; return `HTTP 409 Conflict` if request payload differs from original<br>(B) Globally unique key | **Option A:** Idempotency keys are scoped per payer account (`account_id + idempotency_key`). Reusing a key with an identical payload returns the original response; reusing it with a modified payload returns `HTTP 409 Conflict`. | Payment Processing, API Contract |
+| **9** | **Idempotency Key Scope & Payload Mismatch (`FR-10`):** Is the key scoped per customer, and what happens if the same key is sent with a different amount/meter? | (A) Scoped per account; return `HTTP 409 Conflict` if request payload differs from original<br>(B) Globally unique key | **Option A (implemented):** Idempotency keys are scoped per payer account (`account_id + idempotency_key`). Reusing a key with an identical payload returns the original response; reusing it with a modified payload returns `HTTP 409 Conflict` (`PayloadMismatchException`). On `BaseException` (pre-commit business failure), the owned `Started` record is removed so the caller can retry; on unexpected/uncertain failures, `Started` is kept until expired by the retention TTL. | Payment Processing, API Contract |
 | **10** | **Blocked Account Scope (`FR-21`):** When an account is blocked, can in-flight `SentToBiller` callbacks/retries and wallet top-ups still complete? | (A) Block only new payment initiations; allow in-flight callbacks/reconciliation to settle<br>(B) Freeze all wallet activity | **Option A:** Blocking an account rejects all new payment initiations and wallet top-ups, while allowing already in-flight `SentToBiller`/`Unknown` payments to settle via callbacks, retries, or reconciliation so funds are not stranded. | Accounts & Wallet, Payment Processing |
-| **11** | **NetCo Batch Integration Scope (`FR-15`):** Since NetCo is marked optional in `FR-15`, is it included in Phase 2 implementation? | (A) Implement ElectroCo, AquaCo, and TopUpNet; model NetCo in catalog/docs as future extension<br>(B) Implement all four | **Option A:** Core implementation targets the three live billers (ElectroCo, AquaCo, TopUpNet), while NetCo is modeled in the Biller Catalog and adapter architecture to demonstrate zero-core-change extensibility. | Biller Catalog, Biller Integration |
+| **11** | **NetCo Batch Integration Scope (`FR-15`):** Since NetCo is marked optional in `FR-15`, is it included in Phase 2 implementation? | (A) Implement ElectroCo, AquaCo, TopUpNet and NetCo<br>(B) Model NetCo only in catalog/docs | **Option A (implemented):** All four billers are implemented: ElectroCo, AquaCo, TopUpNet and NetCo (CSV batch adapter + mock + tests + seeded `NETCO` biller), demonstrating FR-15 extensibility. | Biller Catalog, Biller Integration, Mocks |
 
 ---
 
 ## 6. Section 2.7 Hard Cases: Where Each One Lives
 
-The brief's own list of eight hard cases is not reproduced in this repository, so the table below
-records the eight cases as they are implemented and referenced by the code, the sequence diagrams and
-the tests. **Numbering caveat:** the repository has two numbering systems. `NFR-1` calls concurrency
-case #1 and idempotency case #2, while `Sequence1-Diagram.puml` calls the duplicate-key case #1 and the
-biller timeout case #2. This table follows the sequence diagrams and the code comments. Check it against
-the brief before quoting a number in the discussion.
+Numbering follows the brief Section 2.7. Unit tests cover every case, and `PayLink.IntegrationTests` covers hard cases #1–#7 (plus FR-20 and FR-24) using `WebApplicationFactory` with EF Core InMemory and fake external biller/settlement gateways. PostgreSQL-specific behavior is covered by unit tests and the Compose health check in CI.
 
 | # | Hard case | Implementation | Automated coverage |
 | :--- | :--- | :--- | :--- |
-| 1 | Duplicate request with the same idempotency key | `IdempotencyBehavior` replays the stored response; unique key per account | `PaymentProcessing/IdempotencyBehaviorTests` (replay, mismatch, in-flight) |
-| 2 | Biller does not answer within 10 s | Adapter maps a timeout to `Unknown`, funds stay held, `Payment.MarkUnknown` schedules 1/5/15 minute re-queries | `BillerIntegration/ElectroCoAdapterTests`, `AquaCoAdapterTests`, `NetCoAdapterTests`, `TopUpNetAdapterTests`, `PaymentStateMachineTests` |
-| 3 | Biller refuses the payment | Adapter maps the refusal to `Failed`, orchestrator releases the hold and marks the payment `Refunded` | `PaymentProcessing/PaymentOrchestratorTests`, adapter tests |
-| 4 | Two payments race on one wallet | `Wallet.Version` optimistic token, `EfPaymentRepository` translates the conflict to a retryable 409 | `PaymentProcessing/PaymentRepositoryConcurrencyTests`, `AccountsWallet/WalletTests` |
-| 5 | Notification provider is down | Delivery worker retries `Notifications:MaxRetries` times, then `Undelivered`; the payment is untouched | `Notifications/NotificationPipelineTests` (SMS, email and push outages) |
-| 6 | Duplicate biller callback | `IdempotencyBehavior` on the callback `EventId`; the TopUpNet mock sends the callback twice on purpose | `BillerIntegration/ProcessBillerCallbackHandlerTests` |
-| 7 | Settlement file disagrees with PayLink | `ReconciliationService` flags `StatusMismatch` and never finalizes automatically | `Reconciliation/ReconciliationServiceTests` (hard case 7 section) |
-| 8 | Adding a biller, or a biller's API version change | Module boundary plus adapter factory; the ElectroCo v2 change touched only the integration layer | `BillerIntegration/BillerFactoryTests`, and `docs/changes/electroco-v2.md` |
+| 1 | Duplicate request with the same idempotency key | `IdempotencyBehavior` replays the stored response; key scoped per account | `PaymentProcessing/IdempotencyBehaviorTests` |
+| 2 | Biller does not answer within 10 s | Adapter maps timeout to `Unknown`, funds stay held, `Payment.MarkUnknown` schedules 1/5/15 minute re-queries | `BillerIntegration/*AdapterTests`, `PaymentStateMachineTests` |
+| 3 | Biller refuses the payment | Adapter maps refusal to `Failed`, orchestrator releases hold and marks `Refunded` | `PaymentProcessing/PaymentOrchestratorTests`, adapter tests |
+| 4 | Two payments race on one wallet | `Wallet.Version` optimistic token; repository translates conflict | `PaymentRepositoryConcurrencyTests`, `AccountsWallet/WalletTests` |
+| 5 | Notification provider is down | Delivery worker retries then marks `Undelivered`; payment untouched | `Notifications/NotificationPipelineTests` |
+| 6 | Duplicate biller callback | `IdempotencyBehavior` on callback `EventId`; TopUpNet mock sends callback twice | `BillerIntegration/ProcessBillerCallbackHandlerTests` |
+| 7 | Settlement file disagrees with PayLink | `ReconciliationService` flags `StatusMismatch`; no silent mutation | `Reconciliation/ReconciliationServiceTests` |
+| 8 | Adding a biller, or a biller API version change | Module boundary + adapter factory; ElectroCo v2 touched only integration/config/catalog data/tests | `BillerIntegration/BillerFactoryTests`, `docs/changes/electroco-v2.md` |
 
-Every case above is covered by unit tests. There is no integration-test project coverage yet: the
-integration project holds a single placeholder test, so the end-to-end evidence for cases 1, 2 and 5 is
-still manual.
+---
+
+## 7. Current Module / Table Note
+
+Biller Catalog owns a single `billers` table; there is no `biller_services` table (required input fields are JSON on the biller). The migration `20261218184616_UpdateElectroCoApiVersionToV2` updates only the seeded ELECTRO row to `ApiVersion = "v2"`. Other module/table ownership is defined in `docs/architecture/modules.md`.
