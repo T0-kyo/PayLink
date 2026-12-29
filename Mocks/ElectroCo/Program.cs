@@ -8,7 +8,7 @@ using System.Text.Json.Serialization;
 var builder = WebApplication.CreateBuilder(args);
 var app = builder.Build();
 
-var signingSecret = builder.Configuration["ElectroCo:SigningSecret"] ?? "electroco-v2-dev-secret";
+var signingSecret = builder.Configuration["Billers:ElectroCoSigningSecret"] ?? "electroco-v2-dev-secret";
 var payments = new ConcurrentDictionary<string, StoredPaymentResult>();
 var injectedSettlementLines = new ConcurrentBag<SettlementLine>();
 
